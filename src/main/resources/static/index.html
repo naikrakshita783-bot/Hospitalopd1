@@ -3,417 +3,398 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MediCare OPD - Patient & Doctor Portal</title>
+  <title>MediCare Live OPD System</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
     body {
       min-height: 100vh;
-      background: linear-gradient(135deg, #43cea2 0%, #185a9d 100%);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
+      background: linear-gradient(135deg, #141e30 0%, #243b55 50%, #00b09b 100%);
+      display: flex; justify-content: center; align-items: center; padding: 16px;
     }
     .hidden { display: none !important; }
-    .auth-card {
-      background: #ffffff;
-      padding: 2.2rem;
-      border-radius: 18px;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
-      width: 100%;
-      max-width: 430px;
-      text-align: center;
+    .card {
+      background: #fff; padding: 2rem; border-radius: 16px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.3); width: 100%; max-width: 440px; text-align: center;
     }
-    .auth-card h2 { color: #185a9d; font-size: 1.8rem; margin-bottom: 0.4rem; }
-    .auth-card p { color: #666; margin-bottom: 1.3rem; font-size: 0.92rem; }
-    .input-group { text-align: left; margin-bottom: 0.9rem; }
-    .input-group label { display: block; font-weight: 600; color: #333; margin-bottom: 0.3rem; font-size: 0.88rem; }
-    .input-group input, .input-group select {
-      width: 100%; padding: 11px 13px; border: 2px solid #dce1e7; border-radius: 10px; font-size: 0.98rem;
+    .card h2 { color: #1e3c72; margin-bottom: 4px; }
+    .card p { color: #666; font-size: 0.88rem; margin-bottom: 14px; }
+    .field { text-align: left; margin-bottom: 11px; }
+    .field label { display: block; font-weight: 600; font-size: 0.84rem; margin-bottom: 3px; color: #333; }
+    .field input, .field select {
+      width: 100%; padding: 10px 12px; border: 2px solid #dce1e7; border-radius: 8px; font-size: 0.95rem;
     }
-    .input-group input:focus, .input-group select:focus { border-color: #185a9d; outline: none; }
-    .error-msg { color: #e74c3c; font-size: 0.85rem; font-weight: 600; margin-bottom: 8px; text-align: left; }
-    .btn-primary {
-      width: 100%; padding: 12px; border: none; border-radius: 10px;
-      background: linear-gradient(90deg, #185a9d, #43cea2);
-      color: white; font-size: 1.02rem; font-weight: bold; cursor: pointer; margin-top: 6px;
+    .doc-box { background: #fff8e1; border: 1px solid #ffe082; padding: 10px; border-radius: 8px; margin-bottom: 11px; }
+    .err { color: #d93025; font-size: 0.84rem; font-weight: 600; margin-bottom: 10px; text-align: left; }
+    .btn {
+      width: 100%; padding: 12px; border: none; border-radius: 8px;
+      background: linear-gradient(90deg, #1e3c72, #00b09b);
+      color: #fff; font-weight: bold; font-size: 1rem; cursor: pointer;
     }
-    .switch-link { margin-top: 1.1rem; font-size: 0.9rem; color: #555; }
-    .switch-link a { color: #185a9d; font-weight: bold; cursor: pointer; text-decoration: underline; }
-
-    /* Dashboard */
-    .dashboard-wrapper {
-      width: 100%; max-width: 1100px; background: #f4f7f9;
-      border-radius: 18px; overflow: hidden; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.3);
+    .link-row { margin-top: 12px; font-size: 0.88rem; color: #555; }
+    .link-row a { color: #1e3c72; font-weight: bold; cursor: pointer; text-decoration: underline; }
+    .call-modal {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center;
+      z-index: 9999; padding: 20px;
     }
-    .topbar {
-      background: linear-gradient(90deg, #185a9d, #2b5876); color: white;
-      padding: 1.1rem 1.8rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    .call-box {
+      background: linear-gradient(135deg, #ff416c, #ff4b2b); color: white;
+      padding: 2.2rem; border-radius: 20px; text-align: center; max-width: 400px; width: 100%;
+      box-shadow: 0 0 40px rgba(255, 65, 108, 0.8); animation: pulse 1.2s infinite;
     }
-    .topbar-actions { display: flex; gap: 10px; align-items: center; }
-    .btn-mode { background: #f39c12; border: none; padding: 8px 14px; color: white; border-radius: 8px; font-weight: bold; cursor: pointer; }
-    .btn-logout { background: #e74c3c; border: none; padding: 8px 14px; color: white; border-radius: 8px; font-weight: bold; cursor: pointer; }
-    .dash-content { padding: 1.6rem; }
-
-    /* Now Serving Banner */
-    .now-serving {
-      background: linear-gradient(90deg, #ff512f, #dd2476); color: white;
-      padding: 1rem 1.5rem; border-radius: 12px; margin-bottom: 1.5rem;
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+    .call-box button {
+      margin-top: 16px; padding: 12px 24px; border: none; border-radius: 10px;
+      background: white; color: #ff416c; font-weight: bold; font-size: 1rem; cursor: pointer;
     }
-    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
-    .stat-card { padding: 1.2rem; border-radius: 14px; color: white; }
-    .card-blue { background: linear-gradient(135deg, #2193b0, #6dd5ed); }
-    .card-pink { background: linear-gradient(135deg, #ee0979, #ff6a00); }
-    .card-green { background: linear-gradient(135deg, #11998e, #38ef7d); }
-    .stat-card h3 { font-size: 1.9rem; margin-top: 4px; }
-
-    /* Booking & Table Cards */
-    .panel-box { background: white; padding: 1.4rem; border-radius: 14px; margin-bottom: 1.5rem; box-shadow: 0 4px 12px rgba(0,0,0,0.06); overflow-x: auto; }
-    .booking-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
-    .slot-container { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .slot-btn {
-      padding: 8px 14px; border: 2px solid #185a9d; background: white; color: #185a9d;
-      border-radius: 8px; font-weight: 600; cursor: pointer;
-    }
-    .slot-btn.selected { background: #185a9d; color: white; }
-
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 0.92rem; }
-    th { background: #eef2f6; color: #333; }
-    .badge-waiting { background: #fff3cd; color: #856404; padding: 4px 10px; border-radius: 15px; font-weight: bold; font-size: 0.8rem; }
-    .badge-calling { background: #cce5ff; color: #004085; padding: 4px 10px; border-radius: 15px; font-weight: bold; font-size: 0.8rem; }
-    .btn-call { background: #007bff; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; margin-right: 5px; }
-    .btn-done { background: #28a745; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .dash { width: 100%; max-width: 1050px; background: #f4f7f9; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,0.35); }
+    .topbar { background: #1e3c72; color: #fff; padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .topbar button { padding: 8px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; background: #e74c3c; }
+    .content { padding: 1.5rem; }
+    .banner { background: linear-gradient(90deg, #ff512f, #dd2476); color: #fff; padding: 12px 16px; border-radius: 10px; margin-bottom: 14px; font-weight: bold; }
+    .notify-toast { background: #e8f5e9; border-left: 5px solid #2e7d32; color: #1b5e20; padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 0.9rem; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { padding: 1rem; border-radius: 12px; color: #fff; }
+    .s1 { background: #2193b0; } .s2 { background: #ee0979; } .s3 { background: #11998e; }
+    .stat h3 { font-size: 1.8rem; margin-top: 4px; }
+    .box { background: #fff; padding: 1.2rem; border-radius: 12px; margin-bottom: 16px; overflow-x: auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+    .slots { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+    .slot { padding: 7px 12px; border: 2px solid #1e3c72; background: #fff; color: #1e3c72; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .slot.active { background: #1e3c72; color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; font-size: 0.88rem; }
+    th { background: #eef2f6; }
+    .b-wait { background: #fff3cd; color: #856404; padding: 4px 8px; border-radius: 12px; font-size: 0.78rem; font-weight: bold; }
+    .b-call { background: #ff416c; color: #fff; padding: 4px 8px; border-radius: 12px; font-size: 0.78rem; font-weight: bold; }
+    .btn-sm { padding: 5px 9px; border: none; border-radius: 5px; color: #fff; font-weight: bold; cursor: pointer; margin-right: 4px; }
   </style>
 </head>
 <body>
-  <!-- SIGN UP PAGE -->
-  <div id="signupPage" class="auth-card">
-    <h2>Patient & Staff Sign Up</h2>
-    <p>Create your verified OPD Portal account</p>
-    <form onsubmit="handleSignup(event)">
-      <div class="input-group">
-        <label>Full Name</label>
-        <input type="text" id="signupName" placeholder="e.g. Rahul Sharma" required>
-      </div>
-      <div class="input-group">
-        <label>Email Address</label>
-        <input type="email" id="signupEmail" placeholder="rahul@example.com" required>
-      </div>
-      <div class="input-group">
-        <label>Account Type</label>
-        <select id="signupRole">
+  <!-- TARGETED PATIENT CALL ALERT -->
+  <div id="patientCallModal" class="call-modal hidden">
+    <div class="call-box">
+      <div style="font-size: 3rem;">🔔</div>
+      <h2 style="margin: 10px 0;">DOCTOR IS CALLING YOU!</h2>
+      <p id="personalCallText" style="font-size: 1.1rem; line-height: 1.5;"></p>
+      <button onclick="acknowledgeCall()">I Am Entering Cabin</button>
+    </div>
+  </div>
+
+  <!-- 1. SIGN UP PAGE -->
+  <div id="signupView" class="card">
+    <h2>Create OPD Account</h2>
+    <p>Register with Email & Mobile for Live Call Alerts</p>
+    <form onsubmit="doSignup(event)">
+      <div class="field">
+        <label>Account Role</label>
+        <select id="sRole" onchange="toggleDocCode()">
           <option value="Patient">Patient (Book Appointment)</option>
-          <option value="Doctor">Doctor / Staff (Manage Queue)</option>
+          <option value="Doctor">Doctor (Requires Hospital PIN)</option>
         </select>
       </div>
-      <div class="input-group">
-        <label>Create Password (min 6 characters)</label>
-        <input type="password" id="signupPass" minlength="6" placeholder="••••••••" required>
+      <div class="field"><label>Full Name</label><input type="text" id="sName" required placeholder="Enter full name"></div>
+      <div class="field"><label>Email Address</label><input type="email" id="sEmail" required placeholder="patient@gmail.com"></div>
+      <div class="field"><label>Mobile Number (10 Digits)</label><input type="tel" id="sMobile" pattern="[0-9]{10}" maxlength="10" required placeholder="9876543210"></div>
+      <div id="docPinField" class="field doc-box hidden">
+        <label>🔒 Hospital Doctor Access PIN (PIN: DOC2026)</label>
+        <input type="password" id="sDocPin" placeholder="Enter Hospital PIN">
       </div>
-      <div class="input-group">
-        <label>Confirm Password</label>
-        <input type="password" id="signupConfirmPass" minlength="6" placeholder="Re-enter password" required>
-      </div>
-      <div id="signupError" class="error-msg hidden"></div>
-      <button type="submit" class="btn-primary">Verify & Create Account</button>
+      <div class="field"><label>Create Password (min 6 chars)</label><input type="password" id="sPass" minlength="6" required></div>
+      <div class="field"><label>Confirm Password</label><input type="password" id="sConfirm" minlength="6" required></div>
+      <div id="sErr" class="err hidden"></div>
+      <button type="submit" class="btn">Verify & Create Account</button>
     </form>
-    <div class="switch-link">
-      Already registered? <a onclick="showSection('loginPage')">Login here</a>
-    </div>
+    <div class="link-row">Already registered? <a onclick="go('loginView')">Login here</a></div>
   </div>
 
-  <!-- LOGIN PAGE -->
-  <div id="loginPage" class="auth-card hidden">
-    <h2>Portal Login</h2>
-    <p>Enter your registered credentials</p>
-    <form onsubmit="handleLogin(event)">
-      <div class="input-group">
-        <label>Registered Email</label>
-        <input type="email" id="loginEmail" placeholder="rahul@example.com" required>
+  <!-- 2. LOGIN PAGE -->
+  <div id="loginView" class="card hidden">
+    <h2>Secure OPD Login</h2>
+    <p>Select your login type & enter credentials</p>
+    <form onsubmit="doLogin(event)">
+      <div class="field">
+        <label>Login As</label>
+        <select id="lRole">
+          <option value="Patient">Patient Login</option>
+          <option value="Doctor">Doctor Login (Staff Only)</option>
+        </select>
       </div>
-      <div class="input-group">
-        <label>Password</label>
-        <input type="password" id="loginPass" placeholder="••••••••" required>
-      </div>
-      <div id="loginError" class="error-msg hidden"></div>
-      <button type="submit" class="btn-primary">Login to OPD Portal</button>
+      <div class="field"><label>Registered Email</label><input type="email" id="lEmail" required placeholder="name@example.com"></div>
+      <div class="field"><label>Password</label><input type="password" id="lPass" required placeholder="••••••••"></div>
+      <div id="lErr" class="err hidden"></div>
+      <button type="submit" class="btn">Secure Login</button>
     </form>
-    <div class="switch-link">
-      Don't have an account? <a onclick="showSection('signupPage')">Sign up first</a>
-    </div>
+    <div class="link-row">New user? <a onclick="go('signupView')">Create an account</a></div>
   </div>
-  <!-- MAIN OPD PORTAL -->
-  <div id="dashboardPage" class="dashboard-wrapper hidden">
+    <!-- 3. ROLE-LOCKED DASHBOARD -->
+  <div id="dashView" class="dash hidden">
     <div class="topbar">
       <div>
-        <h2>🏥 MediCare Live OPD System</h2>
-        <small id="welcomeText">Logged in</small>
+        <h3>🏥 MediCare Live OPD Portal</h3>
+        <small id="userLabel"></small>
       </div>
-      <div class="topbar-actions">
-        <button class="btn-mode" onclick="toggleRoleView()" id="switchRoleBtn">Switch to Doctor View</button>
-        <button class="btn-logout" onclick="logout()">Logout</button>
-      </div>
+      <button onclick="logout()">Logout</button>
     </div>
 
-    <div class="dash-content">
-      <!-- Live Now Serving Alert -->
-      <div class="now-serving">
-        <div>
-          <strong>🔊 NOW SERVING IN CABIN:</strong>
-          <span id="nowServingText" style="font-size: 1.2rem; margin-left: 8px;">Token #101 - Aarav Kumar (General Medicine)</span>
-        </div>
-        <span id="roleBadge" style="background: rgba(0,0,0,0.25); padding: 5px 12px; border-radius: 20px; font-size: 0.85rem;">Patient Mode</span>
+    <div class="content">
+      <div class="banner">🔊 NOW SERVING: <span id="servingBanner">Waiting for Doctor to call next patient...</span></div>
+      <div id="notifyBox" class="notify-toast hidden"></div>
+
+      <div class="stats">
+        <div class="stat s1"><p>Total Booked</p><h3 id="cTotal">0</h3></div>
+        <div class="stat s2"><p>Waiting in Queue</p><h3 id="cWait">0</h3></div>
+        <div class="stat s3"><p>Consultations Done</p><h3 id="cDone">0</h3></div>
       </div>
 
-      <!-- Live Counters -->
-      <div class="stats-grid">
-        <div class="stat-card card-blue">
-          <p>Total Booked Today</p>
-          <h3 id="totalCount">2</h3>
-        </div>
-        <div class="stat-card card-pink">
-          <p>Waiting in Queue</p>
-          <h3 id="waitingCount">2</h3>
-        </div>
-        <div class="stat-card card-green">
-          <p>Consultations Completed</p>
-          <h3 id="completedCount">0</h3>
-        </div>
-      </div>
-
-      <!-- PATIENT BOOKING SECTION -->
-      <div id="patientBookingSection" class="panel-box">
-        <h3>📅 Book Your OPD Appointment</h3>
-        <div class="booking-grid">
-          <div class="input-group">
-            <label>Patient Name</label>
-            <input type="text" id="bookPatientName" placeholder="Enter full name">
-          </div>
-          <div class="input-group">
+      <!-- PATIENT ONLY: BOOKING PANEL -->
+      <div id="bookingPanel" class="box hidden">
+        <h4>📅 Book Appointment</h4>
+        <div class="grid">
+          <div class="field"><label>Patient Name</label><input type="text" id="pName" readonly></div>
+          <div class="field"><label>Mobile Number</label><input type="text" id="pMobile" readonly></div>
+          <div class="field">
             <label>Department</label>
-            <select id="bookDept">
-              <option value="General Medicine">General Medicine</option>
-              <option value="Pediatrics">Pediatrics</option>
-              <option value="Orthopedics">Orthopedics</option>
-              <option value="Dermatology">Dermatology</option>
-              <option value="ENT">ENT Specialist</option>
+            <select id="pDept">
+              <option>General Medicine</option>
+              <option>Pediatrics</option>
+              <option>Orthopedics</option>
+              <option>Dermatology</option>
             </select>
           </div>
-          <div class="input-group">
-            <label>Appointment Date</label>
-            <input type="date" id="bookDate">
-          </div>
+          <div class="field"><label>Appointment Date</label><input type="date" id="pDate"></div>
         </div>
-
-        <div class="input-group" style="margin-top: 8px;">
-          <label>Select Available Time Slot:</label>
-          <div class="slot-container" id="timeSlots">
-            <button type="button" class="slot-btn" onclick="selectSlot(this, '09:30 AM')">09:30 AM</button>
-            <button type="button" class="slot-btn" onclick="selectSlot(this, '10:00 AM')">10:00 AM</button>
-            <button type="button" class="slot-btn" onclick="selectSlot(this, '10:30 AM')">10:30 AM</button>
-            <button type="button" class="slot-btn" onclick="selectSlot(this, '11:15 AM')">11:15 AM</button>
-            <button type="button" class="slot-btn" onclick="selectSlot(this, '04:30 PM')">04:30 PM</button>
-            <button type="button" class="slot-btn" onclick="selectSlot(this, '05:15 PM')">05:15 PM</button>
-          </div>
+        <label style="font-size:0.85rem;font-weight:600;">Select Time Slot:</label>
+        <div class="slots">
+          <button type="button" class="slot" onclick="pickSlot(this,'09:30 AM')">09:30 AM</button>
+          <button type="button" class="slot" onclick="pickSlot(this,'10:00 AM')">10:00 AM</button>
+          <button type="button" class="slot" onclick="pickSlot(this,'10:30 AM')">10:30 AM</button>
+          <button type="button" class="slot" onclick="pickSlot(this,'11:15 AM')">11:15 AM</button>
+          <button type="button" class="slot" onclick="pickSlot(this,'04:30 PM')">04:30 PM</button>
         </div>
-
-        <button class="btn-primary" style="max-width: 260px;" onclick="bookAppointment()">Confirm & Generate Token</button>
+        <button class="btn" style="max-width:260px;" onclick="bookSlot()">Confirm & Join Live Queue</button>
       </div>
 
       <!-- LIVE QUEUE TABLE -->
-      <div class="panel-box">
-        <h3>📋 Live OPD Token Queue</h3>
+      <div class="box">
+        <h4>📋 Live OPD Token Queue (Auto-Syncs Every 3 Seconds)</h4>
         <table>
           <thead>
             <tr>
-              <th>Token #</th>
-              <th>Patient Name</th>
-              <th>Department</th>
-              <th>Date & Time</th>
-              <th>Status</th>
-              <th id="actionColHeader" class="hidden">Doctor Actions</th>
+              <th>Token</th><th>Patient</th><th>Contact</th><th>Department</th><th>Date & Time</th><th>Status</th>
+              <th id="docCol" class="hidden">Doctor Control</th>
             </tr>
           </thead>
-          <tbody id="queueTableBody"></tbody>
+          <tbody id="qBody"></tbody>
         </table>
       </div>
     </div>
   </div>
   <script>
-    // Restrict date picker to today or future dates
-    const todayStr = new Date().toISOString().split('T')[0];
-    document.getElementById('bookDate').setAttribute('min', todayStr);
-    document.getElementById('bookDate').value = todayStr;
+    const DOCTOR_SECRET_PIN = 'DOC2026';
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('pDate').min = today;
+    document.getElementById('pDate').value = today;
 
-    let selectedTimeSlot = '';
-    let nextToken = 103;
-    let completedTotal = 0;
-    let currentRole = 'Patient';
+    let chosenTime = '';
+    let currentUser = null;
+    let pollTimer = null;
+    let dismissedToken = null;
 
-    // Initial Active Queue Data
-    let queueList = [
-      { token: 101, name: 'Aarav Kumar', dept: 'General Medicine', date: todayStr, time: '09:30 AM', status: 'In Cabin' },
-      { token: 102, name: 'Sneha Reddy', dept: 'Pediatrics', date: todayStr, time: '10:00 AM', status: 'Waiting' }
-    ];
+    function toggleDocCode() {
+      const isDoc = document.getElementById('sRole').value === 'Doctor';
+      document.getElementById('docPinField').classList.toggle('hidden', !isDoc);
+    }
 
-    function showSection(id) {
-      ['signupPage', 'loginPage', 'dashboardPage'].forEach(sec => document.getElementById(sec).classList.add('hidden'));
+    function go(id) {
+      ['signupView', 'loginView', 'dashView'].forEach(v => document.getElementById(v).classList.add('hidden'));
       document.getElementById(id).classList.remove('hidden');
     }
 
-    function handleSignup(e) {
+    function doSignup(e) {
       e.preventDefault();
-      const pass = document.getElementById('signupPass').value;
-      const confirmPass = document.getElementById('signupConfirmPass').value;
-      const errBox = document.getElementById('signupError');
+      const role = document.getElementById('sRole').value;
+      const p1 = document.getElementById('sPass').value;
+      const p2 = document.getElementById('sConfirm').value;
+      const docPin = document.getElementById('sDocPin').value;
+      const err = document.getElementById('sErr');
 
-      if (pass !== confirmPass) {
-        errBox.innerText = '❌ Passwords do not match! Please re-enter.';
-        errBox.classList.remove('hidden');
+      if (role === 'Doctor' && docPin !== DOCTOR_SECRET_PIN) {
+        err.innerText = '❌ Invalid Hospital Doctor PIN!';
+        err.classList.remove('hidden');
         return;
       }
-      errBox.classList.add('hidden');
+      if (p1 !== p2) {
+        err.innerText = '❌ Passwords do not match!';
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
 
-      const user = {
-        name: document.getElementById('signupName').value,
-        email: document.getElementById('signupEmail').value.trim().toLowerCase(),
-        role: document.getElementById('signupRole').value,
-        pass: pass
+      const users = JSON.parse(localStorage.getItem('opdUsersList') || '[]');
+      const newUser = {
+        name: document.getElementById('sName').value.trim(),
+        email: document.getElementById('sEmail').value.trim().toLowerCase(),
+        mobile: document.getElementById('sMobile').value.trim(),
+        role: role,
+        pass: p1
       };
-      localStorage.setItem('opdRegisteredUser', JSON.stringify(user));
-      document.getElementById('loginEmail').value = user.email;
-      alert('✅ Account verified and created! Please log in.');
-      showSection('loginPage');
+      users.push(newUser);
+      localStorage.setItem('opdUsersList', JSON.stringify(users));
+
+      document.getElementById('lRole').value = role;
+      document.getElementById('lEmail').value = newUser.email;
+      alert(`✅ ${role} Account Created! Please log in.`);
+      go('loginView');
     }
 
-    function handleLogin(e) {
+    function doLogin(e) {
       e.preventDefault();
-      const savedUser = JSON.parse(localStorage.getItem('opdRegisteredUser'));
-      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-      const pass = document.getElementById('loginPass').value;
-      const errBox = document.getElementById('loginError');
+      const loginRole = document.getElementById('lRole').value;
+      const em = document.getElementById('lEmail').value.trim().toLowerCase();
+      const pw = document.getElementById('lPass').value;
+      const err = document.getElementById('lErr');
 
-      if (!savedUser || savedUser.email !== email || savedUser.pass !== pass) {
-        errBox.innerText = '❌ Invalid email or password. Please sign up first or check credentials.';
-        errBox.classList.remove('hidden');
+      const users = JSON.parse(localStorage.getItem('opdUsersList') || '[]');
+      const matched = users.find(u => u.email === em && u.pass === pw && u.role === loginRole);
+
+      if (!matched) {
+        err.innerText = `❌ Invalid ${loginRole} credentials.`;
+        err.classList.remove('hidden');
         return;
       }
-      errBox.classList.add('hidden');
-      currentRole = savedUser.role;
-      document.getElementById('welcomeText').innerText = `Welcome, ${savedUser.name} (${currentRole})`;
-      document.getElementById('bookPatientName').value = savedUser.name;
-      applyRoleUI();
-      renderQueue();
-      showSection('dashboardPage');
+      err.classList.add('hidden');
+      currentUser = matched;
+
+      document.getElementById('userLabel').innerText = `${matched.name} | ${matched.role} | 📱 ${matched.mobile}`;
+      const isDoc = matched.role === 'Doctor';
+      document.getElementById('bookingPanel').classList.toggle('hidden', isDoc);
+      document.getElementById('docCol').classList.toggle('hidden', !isDoc);
+
+      if (!isDoc) {
+        document.getElementById('pName').value = matched.name;
+        document.getElementById('pMobile').value = matched.mobile;
+      }
+
+      syncQueue();
+      pollTimer = setInterval(syncQueue, 3000);
+      go('dashView');
     }
 
-    function applyRoleUI() {
-      const isDoctor = currentRole === 'Doctor';
-      document.getElementById('roleBadge').innerText = isDoctor ? 'Doctor / Staff Mode' : 'Patient Mode';
-      document.getElementById('switchRoleBtn').innerText = isDoctor ? 'Switch to Patient View' : 'Switch to Doctor View';
-      document.getElementById('actionColHeader').classList.toggle('hidden', !isDoctor);
-      document.getElementById('patientBookingSection').classList.toggle('hidden', isDoctor);
+    function pickSlot(btn, t) {
+      document.querySelectorAll('.slot').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      chosenTime = t;
     }
 
-    function toggleRoleView() {
-      currentRole = currentRole === 'Patient' ? 'Doctor' : 'Patient';
-      applyRoleUI();
-      renderQueue();
-    }
-
-    function selectSlot(btn, time) {
-      document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
-      selectedTimeSlot = time;
-    }
-
-    function bookAppointment() {
-      const name = document.getElementById('bookPatientName').value.trim();
-      const dept = document.getElementById('bookDept').value;
-      const date = document.getElementById('bookDate').value;
-
-      if (!name || !date || !selectedTimeSlot) {
-        alert('⚠️ Please enter patient name, date, and select a time slot.');
+    async function bookSlot() {
+      const dept = document.getElementById('pDept').value;
+      const date = document.getElementById('pDate').value;
+      if (!date || !chosenTime) {
+        alert('⚠️ Please select a date and time slot.');
         return;
       }
 
-      queueList.push({
-        token: nextToken,
-        name: name,
-        dept: dept,
-        date: date,
-        time: selectedTimeSlot,
-        status: 'Waiting'
+      const res = await fetch('/api/queue/book', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: currentUser.name,
+          mobile: currentUser.mobile,
+          email: currentUser.email,
+          dept: dept,
+          date: date,
+          time: chosenTime
+        })
       });
+      const booked = await res.json();
 
-      alert(`✅ Appointment Confirmed! Your Token Number is #${nextToken} at ${selectedTimeSlot}`);
-      nextToken++;
-      selectedTimeSlot = '';
-      document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
-      renderQueue();
+      const notify = document.getElementById('notifyBox');
+      notify.innerHTML = `📩 <strong>Token #${booked.token} Confirmed!</strong> Reminder set for <strong>${currentUser.email}</strong> & <strong>${currentUser.mobile}</strong> before <strong>${date} at ${chosenTime}</strong>.`;
+      notify.classList.remove('hidden');
+
+      chosenTime = '';
+      document.querySelectorAll('.slot').forEach(b => b.classList.remove('active'));
+      syncQueue();
     }
 
-    function callPatient(tokenNum) {
-      queueList.forEach(p => {
-        if (p.token === tokenNum) {
-          p.status = 'In Cabin';
-          document.getElementById('nowServingText').innerText = `Token #${p.token} - ${p.name} (${p.dept})`;
-        } else if (p.status === 'In Cabin') {
-          p.status = 'Waiting';
-        }
-      });
-      renderQueue();
+    async function callTok(token) {
+      await fetch(`/api/queue/call/${token}`, { method: 'POST' });
+      syncQueue();
     }
 
-    function completeAndDelete(tokenNum) {
-      // Remove patient from active queue and update counters
-      queueList = queueList.filter(p => p.token !== tokenNum);
-      completedTotal++;
-
-      if (queueList.length > 0) {
-        queueList[0].status = 'In Cabin';
-        document.getElementById('nowServingText').innerText = `Token #${queueList[0].token} - ${queueList[0].name} (${queueList[0].dept})`;
-      } else {
-        document.getElementById('nowServingText').innerText = 'No patients currently waiting';
-      }
-      renderQueue();
+    async function finishTok(token) {
+      await fetch(`/api/queue/complete/${token}`, { method: 'DELETE' });
+      syncQueue();
     }
 
-    function renderQueue() {
-      const tbody = document.getElementById('queueTableBody');
-      tbody.innerHTML = '';
-      const isDoctor = currentRole === 'Doctor';
+    function acknowledgeCall() {
+      document.getElementById('patientCallModal').classList.add('hidden');
+    }
 
-      queueList.forEach(p => {
-        const badgeClass = p.status === 'In Cabin' ? 'badge-calling' : 'badge-waiting';
-        const actionCell = isDoctor
-          ? `<td>
-               <button class="btn-call" onclick="callPatient(${p.token})">Call</button>
-               <button class="btn-done" onclick="completeAndDelete(${p.token})">Complete & Remove</button>
-             </td>`
-          : '';
+    async function syncQueue() {
+      if (!currentUser) return;
+      try {
+        const res = await fetch('/api/queue');
+        const data = await res.json();
+        const queue = data.queue || [];
+        const completed = data.completed || 0;
 
-        tbody.innerHTML += `
-          <tr>
-            <td><strong>#${p.token}</strong></td>
-            <td>${p.name}</td>
-            <td>${p.dept}</td>
-            <td>${p.date} | <strong>${p.time}</strong></td>
-            <td><span class="${badgeClass}">${p.status}</span></td>
-            ${actionCell}
+        const tbody = document.getElementById('qBody');
+        tbody.innerHTML = '';
+        const isDoc = currentUser.role === 'Doctor';
+        let activeCaller = null;
+
+        queue.forEach(q => {
+          const isCalling = q.status === 'CALLING';
+          if (isCalling) activeCaller = q;
+
+          if (!isDoc && isCalling && q.email === currentUser.email && dismissedToken !== q.token) {
+            dismissedToken = q.token;
+            document.getElementById('personalCallText').innerHTML =
+              `<strong>${q.name} (Token #${q.token})</strong>,<br>Doctor is calling you now for <strong>${q.dept}</strong>!<br>Please proceed to the consultation cabin.`;
+            document.getElementById('patientCallModal').classList.remove('hidden');
+            if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
+          }
+
+          const cls = isCalling ? 'b-call' : 'b-wait';
+          const statusLabel = isCalling ? '🔔 CALLING NOW' : 'Waiting';
+          const actions = isDoc
+            ? `<td>
+                 <button class="btn-sm" style="background:#007bff" onclick="callTok(${q.token})">Call</button>
+                 <button class="btn-sm" style="background:#28a745" onclick="finishTok(${q.token})">Done & Remove</button>
+               </td>`
+            : '';
+
+          tbody.innerHTML += `<tr>
+            <td><strong>#${q.token}</strong></td>
+            <td>${q.name}</td>
+            <td>📱 ${q.mobile}</td>
+            <td>${q.dept}</td>
+            <td>${q.date} (${q.time})</td>
+            <td><span class="${cls}">${statusLabel}</span></td>
+            ${actions}
           </tr>`;
-      });
+        });
 
-      document.getElementById('waitingCount').innerText = queueList.length;
-      document.getElementById('completedCount').innerText = completedTotal;
-      document.getElementById('totalCount').innerText = queueList.length + completedTotal;
+        document.getElementById('servingBanner').innerText = activeCaller
+          ? `Token #${activeCaller.token} - ${activeCaller.name} (${activeCaller.dept})`
+          : 'Waiting for Doctor to call next patient...';
+
+        document.getElementById('cWait').innerText = queue.length;
+        document.getElementById('cDone').innerText = completed;
+        document.getElementById('cTotal').innerText = queue.length + completed;
+      } catch (e) {}
     }
 
     function logout() {
-      showSection('loginPage');
+      clearInterval(pollTimer);
+      currentUser = null;
+      dismissedToken = null;
+      document.getElementById('notifyBox').classList.add('hidden');
+      go('loginView');
     }
   </script>
 </body>
 </html>
+
