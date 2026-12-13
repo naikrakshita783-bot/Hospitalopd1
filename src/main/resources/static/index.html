@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MediCare Live OPD System</title>
+  <title>MediCare Multi-Hospital OPD</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
     body {
@@ -14,7 +14,7 @@
     .hidden { display: none !important; }
     .card {
       background: #fff; padding: 2rem; border-radius: 16px;
-      box-shadow: 0 15px 35px rgba(0,0,0,0.3); width: 100%; max-width: 440px; text-align: center;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.3); width: 100%; max-width: 450px; text-align: center;
     }
     .card h2 { color: #1e3c72; margin-bottom: 4px; }
     .card p { color: #666; font-size: 0.88rem; margin-bottom: 14px; }
@@ -47,10 +47,15 @@
       margin-top: 16px; padding: 12px 24px; border: none; border-radius: 10px;
       background: white; color: #ff416c; font-weight: bold; font-size: 1rem; cursor: pointer;
     }
-    .dash { width: 100%; max-width: 1050px; background: #f4f7f9; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,0.35); }
+    .dash { width: 100%; max-width: 1080px; background: #f4f7f9; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,0.35); }
     .topbar { background: #1e3c72; color: #fff; padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
     .topbar button { padding: 8px 14px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: #fff; background: #e74c3c; }
     .content { padding: 1.5rem; }
+    .hosp-bar {
+      background: #e3f2fd; border: 2px solid #90caf9; padding: 12px 16px; border-radius: 10px;
+      margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .hosp-bar select { padding: 8px 12px; border-radius: 8px; border: 2px solid #1e3c72; font-weight: bold; min-width: 240px; }
     .banner { background: linear-gradient(90deg, #ff512f, #dd2476); color: #fff; padding: 12px 16px; border-radius: 10px; margin-bottom: 14px; font-weight: bold; }
     .notify-toast { background: #e8f5e9; border-left: 5px solid #2e7d32; color: #1b5e20; padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 0.9rem; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
@@ -71,7 +76,7 @@
   </style>
 </head>
 <body>
-  <!-- TARGETED PATIENT CALL ALERT -->
+  <!-- TARGETED CALL ALERT POPUP -->
   <div id="patientCallModal" class="call-modal hidden">
     <div class="call-box">
       <div style="font-size: 3rem;">🔔</div>
@@ -83,23 +88,25 @@
 
   <!-- 1. SIGN UP PAGE -->
   <div id="signupView" class="card">
-    <h2>Create OPD Account</h2>
-    <p>Register with Email & Mobile for Live Call Alerts</p>
+    <h2>Multi-Hospital OPD Sign Up</h2>
+    <p>Register as Patient or Hospital Doctor</p>
     <form onsubmit="doSignup(event)">
       <div class="field">
         <label>Account Role</label>
         <select id="sRole" onchange="toggleDocCode()">
-          <option value="Patient">Patient (Book Appointment)</option>
-          <option value="Doctor">Doctor (Requires Hospital PIN)</option>
+          <option value="Patient">Patient (Book Any Hospital)</option>
+          <option value="Doctor">Doctor / Hospital Staff</option>
         </select>
       </div>
-      <div class="field"><label>Full Name</label><input type="text" id="sName" required placeholder="Enter full name"></div>
-      <div class="field"><label>Email Address</label><input type="email" id="sEmail" required placeholder="patient@gmail.com"></div>
-      <div class="field"><label>Mobile Number (10 Digits)</label><input type="tel" id="sMobile" pattern="[0-9]{10}" maxlength="10" required placeholder="9876543210"></div>
-      <div id="docPinField" class="field doc-box hidden">
-        <label>🔒 Hospital Doctor Access PIN (PIN: DOC2026)</label>
+      <div id="docHospSelectBox" class="field doc-box hidden">
+        <label>🏥 Select Your Hospital</label>
+        <select id="sHospital"></select>
+        <label style="margin-top:8px;">🔒 Hospital Doctor PIN (e.g. DOC2026 / APOLLO26)</label>
         <input type="password" id="sDocPin" placeholder="Enter Hospital PIN">
       </div>
+      <div class="field"><label>Full Name</label><input type="text" id="sName" required placeholder="Enter full name"></div>
+      <div class="field"><label>Email Address</label><input type="email" id="sEmail" required placeholder="name@gmail.com"></div>
+      <div class="field"><label>Mobile Number (10 Digits)</label><input type="tel" id="sMobile" pattern="[0-9]{10}" maxlength="10" required placeholder="9876543210"></div>
       <div class="field"><label>Create Password (min 6 chars)</label><input type="password" id="sPass" minlength="6" required></div>
       <div class="field"><label>Confirm Password</label><input type="password" id="sConfirm" minlength="6" required></div>
       <div id="sErr" class="err hidden"></div>
@@ -110,14 +117,14 @@
 
   <!-- 2. LOGIN PAGE -->
   <div id="loginView" class="card hidden">
-    <h2>Secure OPD Login</h2>
-    <p>Select your login type & enter credentials</p>
+    <h2>Multi-Hospital OPD Login</h2>
+    <p>Select your role & enter registered credentials</p>
     <form onsubmit="doLogin(event)">
       <div class="field">
         <label>Login As</label>
         <select id="lRole">
           <option value="Patient">Patient Login</option>
-          <option value="Doctor">Doctor Login (Staff Only)</option>
+          <option value="Doctor">Doctor Login (Hospital Staff)</option>
         </select>
       </div>
       <div class="field"><label>Registered Email</label><input type="email" id="lEmail" required placeholder="name@example.com"></div>
@@ -127,18 +134,39 @@
     </form>
     <div class="link-row">New user? <a onclick="go('signupView')">Create an account</a></div>
   </div>
-    <!-- 3. ROLE-LOCKED DASHBOARD -->
+  <!-- 3. MULTI-HOSPITAL DASHBOARD -->
   <div id="dashView" class="dash hidden">
     <div class="topbar">
       <div>
-        <h3>🏥 MediCare Live OPD Portal</h3>
+        <h3>🏥 MediCare Multi-Hospital OPD</h3>
         <small id="userLabel"></small>
       </div>
       <button onclick="logout()">Logout</button>
     </div>
 
     <div class="content">
-      <div class="banner">🔊 NOW SERVING: <span id="servingBanner">Waiting for Doctor to call next patient...</span></div>
+      <div class="hosp-bar">
+        <div>
+          <strong>🏨 Active Hospital:</strong>
+          <span id="lockedHospName" class="hidden" style="font-weight:bold; color:#1e3c72; margin-left:6px;"></span>
+          <select id="patientHospPicker" onchange="onPatientHospChange()"></select>
+        </div>
+        <button id="toggleSettingsBtn" class="hidden" style="background:#1e3c72;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-weight:bold;cursor:pointer;" onclick="toggleSettingsPanel()">⚙️ + Add New Hospital</button>
+      </div>
+
+      <!-- HOSPITAL SETTINGS PANEL (Doctors Only) -->
+      <div id="hospitalSettingsPanel" class="box hidden" style="border: 2px solid #1e3c72;">
+        <h4>⚙️ Hospital Settings — Register a New Hospital Branch</h4>
+        <div class="grid">
+          <div class="field"><label>Hospital Name</label><input type="text" id="newHospName" placeholder="e.g. KIMS Hospital"></div>
+          <div class="field"><label>City / Location</label><input type="text" id="newHospCity" placeholder="e.g. Mangaluru"></div>
+          <div class="field"><label>Departments (comma-separated)</label><input type="text" id="newHospDepts" value="General Medicine,Pediatrics,Orthopedics"></div>
+          <div class="field"><label>Set Doctor Secret PIN</label><input type="text" id="newHospPin" placeholder="e.g. KIMS2026"></div>
+        </div>
+        <button class="btn" style="max-width:240px;" onclick="createHospital()">Save Hospital Branch</button>
+      </div>
+
+      <div class="banner">🔊 NOW SERVING AT THIS HOSPITAL: <span id="servingBanner">Waiting for Doctor to call next patient...</span></div>
       <div id="notifyBox" class="notify-toast hidden"></div>
 
       <div class="stats">
@@ -149,18 +177,13 @@
 
       <!-- PATIENT ONLY: BOOKING PANEL -->
       <div id="bookingPanel" class="box hidden">
-        <h4>📅 Book Appointment</h4>
+        <h4>📅 Book Appointment at Selected Hospital</h4>
         <div class="grid">
           <div class="field"><label>Patient Name</label><input type="text" id="pName" readonly></div>
           <div class="field"><label>Mobile Number</label><input type="text" id="pMobile" readonly></div>
           <div class="field">
             <label>Department</label>
-            <select id="pDept">
-              <option>General Medicine</option>
-              <option>Pediatrics</option>
-              <option>Orthopedics</option>
-              <option>Dermatology</option>
-            </select>
+            <select id="pDept"></select>
           </div>
           <div class="field"><label>Appointment Date</label><input type="date" id="pDate"></div>
         </div>
@@ -175,9 +198,9 @@
         <button class="btn" style="max-width:260px;" onclick="bookSlot()">Confirm & Join Live Queue</button>
       </div>
 
-      <!-- LIVE QUEUE TABLE -->
+      <!-- SHARED LIVE QUEUE TABLE -->
       <div class="box">
-        <h4>📋 Live OPD Token Queue (Auto-Syncs Every 3 Seconds)</h4>
+        <h4>📋 Live OPD Token Queue (Syncs Across All Phones)</h4>
         <table>
           <thead>
             <tr>
@@ -191,19 +214,41 @@
     </div>
   </div>
   <script>
-    const DOCTOR_SECRET_PIN = 'DOC2026';
     const today = new Date().toISOString().split('T')[0];
     document.getElementById('pDate').min = today;
     document.getElementById('pDate').value = today;
 
+    let hospitalsList = [];
+    let activeHospitalId = 'HOSP1';
     let chosenTime = '';
     let currentUser = null;
     let pollTimer = null;
     let dismissedToken = null;
 
+    async function loadHospitals() {
+      try {
+        const res = await fetch('/api/hospitals');
+        hospitalsList = await res.json();
+        const sHosp = document.getElementById('sHospital');
+        const pHosp = document.getElementById('patientHospPicker');
+        sHosp.innerHTML = '';
+        pHosp.innerHTML = '';
+        hospitalsList.forEach(h => {
+          const opt = `<option value="${h.id}">${h.name} (${h.city})</option>`;
+          sHosp.innerHTML += opt;
+          pHosp.innerHTML += opt;
+        });
+      } catch (e) {}
+    }
+    loadHospitals();
+
     function toggleDocCode() {
       const isDoc = document.getElementById('sRole').value === 'Doctor';
-      document.getElementById('docPinField').classList.toggle('hidden', !isDoc);
+      document.getElementById('docHospSelectBox').classList.toggle('hidden', !isDoc);
+    }
+
+    function toggleSettingsPanel() {
+      document.getElementById('hospitalSettingsPanel').classList.toggle('hidden');
     }
 
     function go(id) {
@@ -216,13 +261,17 @@
       const role = document.getElementById('sRole').value;
       const p1 = document.getElementById('sPass').value;
       const p2 = document.getElementById('sConfirm').value;
-      const docPin = document.getElementById('sDocPin').value;
+      const hospId = document.getElementById('sHospital').value;
+      const docPin = document.getElementById('sDocPin').value.trim();
       const err = document.getElementById('sErr');
 
-      if (role === 'Doctor' && docPin !== DOCTOR_SECRET_PIN) {
-        err.innerText = '❌ Invalid Hospital Doctor PIN!';
-        err.classList.remove('hidden');
-        return;
+      if (role === 'Doctor') {
+        const hosp = hospitalsList.find(h => h.id === hospId);
+        if (!hosp || hosp.pin !== docPin) {
+          err.innerText = '❌ Invalid Doctor PIN for the selected hospital!';
+          err.classList.remove('hidden');
+          return;
+        }
       }
       if (p1 !== p2) {
         err.innerText = '❌ Passwords do not match!';
@@ -237,6 +286,7 @@
         email: document.getElementById('sEmail').value.trim().toLowerCase(),
         mobile: document.getElementById('sMobile').value.trim(),
         role: role,
+        hospitalId: role === 'Doctor' ? hospId : 'HOSP1',
         pass: p1
       };
       users.push(newUser);
@@ -248,8 +298,9 @@
       go('loginView');
     }
 
-    function doLogin(e) {
+    async function doLogin(e) {
       e.preventDefault();
+      await loadHospitals();
       const loginRole = document.getElementById('lRole').value;
       const em = document.getElementById('lEmail').value.trim().toLowerCase();
       const pw = document.getElementById('lPass').value;
@@ -266,19 +317,64 @@
       err.classList.add('hidden');
       currentUser = matched;
 
-      document.getElementById('userLabel').innerText = `${matched.name} | ${matched.role} | 📱 ${matched.mobile}`;
       const isDoc = matched.role === 'Doctor';
+      document.getElementById('userLabel').innerText = `${matched.name} | ${matched.role} | 📱 ${matched.mobile}`;
       document.getElementById('bookingPanel').classList.toggle('hidden', isDoc);
       document.getElementById('docCol').classList.toggle('hidden', !isDoc);
+      document.getElementById('toggleSettingsBtn').classList.toggle('hidden', !isDoc);
+      document.getElementById('patientHospPicker').classList.toggle('hidden', isDoc);
+      document.getElementById('lockedHospName').classList.toggle('hidden', !isDoc);
 
-      if (!isDoc) {
+      if (isDoc) {
+        activeHospitalId = matched.hospitalId;
+        const h = hospitalsList.find(x => x.id === activeHospitalId);
+        document.getElementById('lockedHospName').innerText = h ? `${h.name} (${h.city})` : activeHospitalId;
+      } else {
         document.getElementById('pName').value = matched.name;
         document.getElementById('pMobile').value = matched.mobile;
+        activeHospitalId = document.getElementById('patientHospPicker').value || 'HOSP1';
+        updateDepartments();
       }
 
       syncQueue();
       pollTimer = setInterval(syncQueue, 3000);
       go('dashView');
+    }
+    function updateDepartments() {
+      const h = hospitalsList.find(x => x.id === activeHospitalId);
+      const deptSel = document.getElementById('pDept');
+      deptSel.innerHTML = '';
+      if (h && h.depts) {
+        h.depts.split(',').forEach(d => {
+          deptSel.innerHTML += `<option value="${d.trim()}">${d.trim()}</option>`;
+        });
+      }
+    }
+
+    function onPatientHospChange() {
+      activeHospitalId = document.getElementById('patientHospPicker').value;
+      dismissedToken = null;
+      updateDepartments();
+      syncQueue();
+    }
+
+    async function createHospital() {
+      const name = document.getElementById('newHospName').value.trim();
+      const city = document.getElementById('newHospCity').value.trim();
+      const depts = document.getElementById('newHospDepts').value.trim();
+      const pin = document.getElementById('newHospPin').value.trim();
+      if (!name || !city || !pin) {
+        alert('⚠️ Please fill Hospital Name, City, and Doctor PIN.');
+        return;
+      }
+      await fetch('/api/hospitals/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, city, depts, pin })
+      });
+      await loadHospitals();
+      alert(`✅ ${name} (${city}) added! Doctors can sign up using PIN: ${pin}`);
+      document.getElementById('hospitalSettingsPanel').classList.add('hidden');
     }
 
     function pickSlot(btn, t) {
@@ -295,7 +391,7 @@
         return;
       }
 
-      const res = await fetch('/api/queue/book', {
+      const res = await fetch(`/api/queue/${activeHospitalId}/book`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -308,9 +404,10 @@
         })
       });
       const booked = await res.json();
+      const hosp = hospitalsList.find(x => x.id === activeHospitalId);
 
       const notify = document.getElementById('notifyBox');
-      notify.innerHTML = `📩 <strong>Token #${booked.token} Confirmed!</strong> Reminder set for <strong>${currentUser.email}</strong> & <strong>${currentUser.mobile}</strong> before <strong>${date} at ${chosenTime}</strong>.`;
+      notify.innerHTML = `📩 <strong>Token #${booked.token} Confirmed at ${hosp ? hosp.name : 'Hospital'}!</strong> Live alert enabled on your phone.`;
       notify.classList.remove('hidden');
 
       chosenTime = '';
@@ -319,12 +416,12 @@
     }
 
     async function callTok(token) {
-      await fetch(`/api/queue/call/${token}`, { method: 'POST' });
+      await fetch(`/api/queue/${activeHospitalId}/call/${token}`, { method: 'POST' });
       syncQueue();
     }
 
     async function finishTok(token) {
-      await fetch(`/api/queue/complete/${token}`, { method: 'DELETE' });
+      await fetch(`/api/queue/${activeHospitalId}/complete/${token}`, { method: 'DELETE' });
       syncQueue();
     }
 
@@ -335,7 +432,8 @@
     async function syncQueue() {
       if (!currentUser) return;
       try {
-        const res = await fetch('/api/queue');
+        const res = await fetch(`/api/queue/${activeHospitalId}`);
+        if (!res.ok) return;
         const data = await res.json();
         const queue = data.queue || [];
         const completed = data.completed || 0;
@@ -351,8 +449,9 @@
 
           if (!isDoc && isCalling && q.email === currentUser.email && dismissedToken !== q.token) {
             dismissedToken = q.token;
+            const hosp = hospitalsList.find(x => x.id === activeHospitalId);
             document.getElementById('personalCallText').innerHTML =
-              `<strong>${q.name} (Token #${q.token})</strong>,<br>Doctor is calling you now for <strong>${q.dept}</strong>!<br>Please proceed to the consultation cabin.`;
+              `<strong>${q.name} (Token #${q.token})</strong>,<br>Doctor at <strong>${hosp ? hosp.name : 'Hospital'}</strong> is calling you now for <strong>${q.dept}</strong>!`;
             document.getElementById('patientCallModal').classList.remove('hidden');
             if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
           }
@@ -392,9 +491,9 @@
       currentUser = null;
       dismissedToken = null;
       document.getElementById('notifyBox').classList.add('hidden');
+      document.getElementById('hospitalSettingsPanel').classList.add('hidden');
       go('loginView');
     }
   </script>
 </body>
 </html>
-
