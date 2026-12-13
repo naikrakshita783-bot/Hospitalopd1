@@ -16,6 +16,8 @@ import java.util.*;
 public class OpdApplication {
 
     public static void main(String[] args) {
+        String port = System.getenv("PORT");
+        System.setProperty("server.port", port != null ? port : "8080");
         System.setProperty("spring.datasource.url", "jdbc:h2:mem:opddb;DB_CLOSE_DELAY=-1");
         System.setProperty("spring.datasource.driverClassName", "org.h2.Driver");
         System.setProperty("spring.datasource.username", "sa");
@@ -90,6 +92,7 @@ public class OpdApplication {
         public String getContactPhone() { return contactPhone; }
         public void setContactPhone(String contactPhone) { this.contactPhone = contactPhone; }
     }
+
     @Entity
     public static class Doctor {
         @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -178,6 +181,7 @@ public class OpdApplication {
         List<AppointmentToken> findByHospitalIdOrderByAppointmentDateAscTokenNumberAsc(Long hospitalId);
         List<AppointmentToken> findByDoctorIdAndAppointmentDate(Long doctorId, String appointmentDate);
     }
+
     @RestController
     @RequestMapping("/api")
     @CrossOrigin(origins = "*")
@@ -363,3 +367,4 @@ public class OpdApplication {
         }
     }
 }
+
