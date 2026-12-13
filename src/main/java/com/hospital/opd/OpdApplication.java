@@ -93,6 +93,7 @@ public class OpdApplication {
         public String getRole() { return role; }
         public Long getHospitalId() { return hospitalId; }
         public String getNotifyPreference() { return notifyPreference; }
+        public void setNotifyPreference(String notifyPreference) { this.notifyPreference = notifyPreference; }
     }
 
     @Entity
@@ -144,7 +145,6 @@ public class OpdApplication {
         public String getHospitalName() { return hospitalName; }
         public void setHospitalName(String hospitalName) { this.hospitalName = hospitalName; }
     }
-
     @Entity
     public static class AppointmentToken {
         @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -198,6 +198,7 @@ public class OpdApplication {
         public String getStatus() { return status; }
         public void setStatus(String status) { this.status = status; }
     }
+
     public interface UserRepo extends JpaRepository<AppUser, Long> {
         Optional<AppUser> findByEmailIgnoreCase(String email);
     }
@@ -210,7 +211,6 @@ public class OpdApplication {
         List<AppointmentToken> findByHospitalIdOrderByAppointmentDateAscTokenNumberAsc(Long hospitalId);
         List<AppointmentToken> findByDoctorIdAndAppointmentDate(Long doctorId, String appointmentDate);
     }
-
     @RestController
     @RequestMapping("/api")
     @CrossOrigin(origins = "*")
@@ -227,6 +227,18 @@ public class OpdApplication {
         public ApiController(UserRepo userRepo, HospitalRepo hospitalRepo, DoctorRepo doctorRepo, TokenRepo tokenRepo) {
             this.userRepo = userRepo; this.hospitalRepo = hospitalRepo;
             this.doctorRepo = doctorRepo; this.tokenRepo = tokenRepo;
+        }
+
+        private Map<String, Object> sanitizeUser(AppUser u) {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", u.getId());
+            map.put("name", u.getName());
+            map.put("email", u.getEmail());
+            map.put("phone", u.getPhone());
+            map.put("role", u.getRole());
+            map.put("hospitalId", u.getHospitalId());
+            map.put("notifyPreference", u.getNotifyPreference() != null ? u.getNotifyPreference() : "EMAIL");
+            return map;
         }
 
         private boolean sendEmail(String to, String subject, String body) {
@@ -339,6 +351,16 @@ public class OpdApplication {
             otpStore.remove(email);
             return ResponseEntity.ok(Map.of("message", "Password updated! Please log in with your new password."));
         }
+        @PutMapping("/users/{userId}/preference")
+        public ResponseEntity<?> updatePreference(@PathVariable Long userId, @RequestBody Map<String, String> req) {
+            AppUser user = userRepo.findById(userId).orElseThrow();
+            if (req.get("notifyPreference") != null) {
+                user.setNotifyPreference(req.get("notifyPreference"));
+                userRepo.save(user);
+            }
+            return ResponseEntity.ok(sanitizeUser(user));
+        }
+
         @PostMapping("/superadmin/{adminId}/hospitals")
         public ResponseEntity<?> createHospitalBySuperAdmin(@PathVariable Long adminId, @RequestBody Map<String, String> req) {
             Optional<AppUser> superAdmin = userRepo.findById(adminId);
@@ -382,23 +404,21 @@ public class OpdApplication {
         @PostMapping("/hospital/{hospitalId}/doctors")
         public ResponseEntity<?> addDoctor(@PathVariable Long hospitalId, @RequestBody Map<String, String> req) {
             Hospital h = hospitalRepo.findById(hospitalId).orElseThrow();
-            return ResponseEntity.ok(doctorRepo.save(new Doctor(req.get("name"), req.get("specialization"), req.get("timings"), req.get("fee"), true, hospitalId, h.getName())));
+            Doctor doc = new Doctor(req.get("name"), req.get("specialization"), req.get("timings"), req.get("fee"), true, h.getId(), h.getName());
+            return ResponseEntity.ok(doctorRepo.save(doc));
         }
 
-        @PutMapping("/hospital/{hospitalId}/doctors/{docId}/toggle")
-        public ResponseEntity<?> toggleDoctor(@PathVariable Long hospitalId, @PathVariable Long docId) {
-            Doctor d = doctorRepo.findById(docId).orElseThrow();
-            if (!d.getHospitalId().equals(hospitalId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-            d.setAvailable(!d.isAvailable());
-            return ResponseEntity.ok(doctorRepo.save(d));
+        @PutMapping("/doctors/{doctorId}/availability")
+        public ResponseEntity<?> toggleDoctorAvailability(@PathVariable Long doctorId, @RequestBody Map<String, Boolean> req) {
+            Doctor doc = doctorRepo.findById(doctorId).orElseThrow();
+            doc.setAvailable(req.getOrDefault("available", true));
+            return ResponseEntity.ok(doctorRepo.save(doc));
         }
 
-        @DeleteMapping("/hospital/{hospitalId}/doctors/{docId}")
-        public ResponseEntity<?> deleteDoctor(@PathVariable Long hospitalId, @PathVariable Long docId) {
-            Doctor d = doctorRepo.findById(docId).orElseThrow();
-            if (!d.getHospitalId().equals(hospitalId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-            doctorRepo.delete(d);
-            return ResponseEntity.ok(Map.of("deleted", true));
+        @DeleteMapping("/doctors/{doctorId}")
+        public ResponseEntity<?> deleteDoctor(@PathVariable Long doctorId) {
+            doctorRepo.deleteById(doctorId);
+            return ResponseEntity.ok(Map.of("message", "Doctor deleted."));
         }
 
         @PostMapping("/tokens/book")
@@ -410,41 +430,43 @@ public class OpdApplication {
             String time = req.get("appointmentTime").toString();
 
             AppUser patient = userRepo.findById(patientId).orElseThrow();
-            Doctor doc = doctorRepo.findById(doctorId).orElseThrow();
+            Doctor doctor = doctorRepo.findById(doctorId).orElseThrow();
 
-            if (!doc.isAvailable()) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Selected doctor is currently unavailable."));
+            String pref = req.get("notifyPreference") != null ? req.get("notifyPreference").toString() : patient.getNotifyPreference();
+            if (pref != null && !pref.equals(patient.getNotifyPreference())) {
+                patient.setNotifyPreference(pref);
+                userRepo.save(patient);
             }
 
             List<AppointmentToken> existing = tokenRepo.findByDoctorIdAndAppointmentDate(doctorId, date);
-            int nextNum = existing.stream().mapToInt(AppointmentToken::getTokenNumber).max().orElse(0) + 1;
-            String prefix = doc.getSpecialization().substring(0, Math.min(3, doc.getSpecialization().length())).toUpperCase();
+            int nextNum = existing.size() + 1;
+            String code = "OPD-" + doctorId + "-" + String.format("%03d", nextNum);
 
             AppointmentToken token = new AppointmentToken();
             token.setTokenNumber(nextNum);
-            token.setTokenCode(prefix + "-" + String.format("%02d", nextNum));
+            token.setTokenCode(code);
             token.setPatientId(patient.getId());
             token.setPatientName(patient.getName());
             token.setPatientEmail(patient.getEmail());
             token.setPatientPhone(patient.getPhone());
-            token.setNotifyPreference(patient.getNotifyPreference());
-            token.setHospitalId(doc.getHospitalId());
-            token.setHospitalName(doc.getHospitalName());
-            token.setDoctorId(doc.getId());
-            token.setDoctorName(doc.getName());
-            token.setSpecialization(doc.getSpecialization());
+            token.setNotifyPreference(pref != null ? pref : "EMAIL");
+            token.setHospitalId(doctor.getHospitalId());
+            token.setHospitalName(doctor.getHospitalName());
+            token.setDoctorId(doctor.getId());
+            token.setDoctorName(doctor.getName());
+            token.setSpecialization(doctor.getSpecialization());
             token.setAppointmentDate(date);
             token.setAppointmentTime(time);
             token.setStatus("WAITING");
 
-            AppointmentToken saved = tokenRepo.save(token);
+            tokenRepo.save(token);
 
-            sendEmail(patient.getEmail(), "OPD Token Confirmed: " + saved.getTokenCode(),
-                "Hello " + patient.getName() + ",\nYour appointment at " + doc.getHospitalName() +
-                " (" + doc.getSpecialization() + " - " + doc.getName() + ") is confirmed.\n" +
-                "Token: " + saved.getTokenCode() + "\nDate: " + date + " | Slot: " + time);
-
-            return ResponseEntity.ok(saved);
+            if ("EMAIL".equalsIgnoreCase(token.getNotifyPreference()) || "BOTH".equalsIgnoreCase(token.getNotifyPreference())) {
+                sendEmail(patient.getEmail(), "OPD Token Confirmed: " + code,
+                    "Hi " + patient.getName() + ",\nYour token " + code + " with " + doctor.getName() +
+                    " at " + doctor.getHospitalName() + " is confirmed for " + date + " at " + time + ".");
+            }
+            return ResponseEntity.ok(token);
         }
 
         @GetMapping("/tokens/patient/{patientId}")
@@ -453,50 +475,24 @@ public class OpdApplication {
             return tokenRepo.findByPatientIdOrderByIdDesc(patientId);
         }
 
-        @DeleteMapping("/tokens/{tokenId}/patient/{patientId}")
-        public ResponseEntity<?> deleteOwnToken(@PathVariable Long tokenId, @PathVariable Long patientId) {
-            Optional<AppointmentToken> opt = tokenRepo.findById(tokenId);
-            if (opt.isEmpty()) return ResponseEntity.notFound().build();
-            if (!opt.get().getPatientId().equals(patientId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-            tokenRepo.delete(opt.get());
-            return ResponseEntity.ok(Map.of("deleted", true));
-        }
-
         @GetMapping("/tokens/hospital/{hospitalId}")
         public List<AppointmentToken> getHospitalTokens(@PathVariable Long hospitalId) {
             cleanupExpiredTokens();
             return tokenRepo.findByHospitalIdOrderByAppointmentDateAscTokenNumberAsc(hospitalId);
         }
 
-        @PutMapping("/tokens/{tokenId}/hospital/{hospitalId}/status")
-        public ResponseEntity<?> updateTokenStatus(@PathVariable Long tokenId, @PathVariable Long hospitalId, @RequestBody Map<String, String> req) {
+        @PutMapping("/tokens/{tokenId}/status")
+        public ResponseEntity<?> updateTokenStatus(@PathVariable Long tokenId, @RequestBody Map<String, String> req) {
             AppointmentToken token = tokenRepo.findById(tokenId).orElseThrow();
-            if (!token.getHospitalId().equals(hospitalId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             String newStatus = req.get("status");
-
-            if ("IN CONSULTATION".equalsIgnoreCase(newStatus) && token.getPatientEmail() != null) {
-                sendEmail(token.getPatientEmail(), "Doctor Calling Token " + token.getTokenCode(),
-                    "Hello " + token.getPatientName() + ", " + token.getDoctorName() +
-                    " is calling Token " + token.getTokenCode() + " now at " + token.getHospitalName() + ".");
-            }
-            if ("DONE".equalsIgnoreCase(newStatus)) {
-                tokenRepo.delete(token);
-                return ResponseEntity.ok(Map.of("deleted", true, "status", "DONE"));
-            }
             token.setStatus(newStatus);
-            return ResponseEntity.ok(tokenRepo.save(token));
-        }
+            tokenRepo.save(token);
 
-        private Map<String, Object> sanitizeUser(AppUser u) {
-            Map<String, Object> map = new HashMap<>();
-            map.put("id", u.getId());
-            map.put("name", u.getName());
-            map.put("email", u.getEmail());
-            map.put("phone", u.getPhone());
-            map.put("role", u.getRole());
-            map.put("hospitalId", u.getHospitalId());
-            map.put("notifyPreference", u.getNotifyPreference());
-            return map;
+            if ("EMAIL".equalsIgnoreCase(token.getNotifyPreference()) || "BOTH".equalsIgnoreCase(token.getNotifyPreference())) {
+                sendEmail(token.getPatientEmail(), "OPD Token Status Update: " + token.getTokenCode(),
+                    "Hi " + token.getPatientName() + ", your token " + token.getTokenCode() + " status is now: " + newStatus);
+            }
+            return ResponseEntity.ok(token);
         }
     }
 }
