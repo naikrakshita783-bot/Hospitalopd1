@@ -1,254 +1,278 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediQueue - Multi-Hospital OPD Token System</title>
-    <script src="https://tailwindcss.com"></script>
-    <style>
-        @media print {
-            body * { visibility: hidden; }
-            #printable-slip, #printable-slip * { visibility: visible; }
-            #printable-slip { position: fixed; left: 0; top: 0; width: 100%; border: 2px solid #000; padding: 24px; }
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rainbow OPD Care Portal</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #ff6b6b 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .hidden { display: none !important; }
+    .auth-card {
+      background: rgba(255, 255, 255, 0.96);
+      padding: 2.2rem;
+      border-radius: 20px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+    }
+    .auth-card h2 {
+      background: linear-gradient(90deg, #667eea, #ff6b6b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-size: 1.9rem;
+      margin-bottom: 0.4rem;
+    }
+    .auth-card p { color: #666; margin-bottom: 1.4rem; font-size: 0.95rem; }
+    .input-group { text-align: left; margin-bottom: 1rem; }
+    .input-group label { display: block; font-weight: 600; color: #444; margin-bottom: 0.35rem; font-size: 0.9rem; }
+    .input-group input, .input-group select {
+      width: 100%; padding: 12px 14px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 1rem;
+    }
+    .input-group input:focus, .input-group select:focus { border-color: #764ba2; outline: none; }
+    .btn-colorful {
+      width: 100%; padding: 13px; border: none; border-radius: 10px;
+      background: linear-gradient(90deg, #ff6b6b, #f06595, #845ef7);
+      color: white; font-size: 1.05rem; font-weight: bold; cursor: pointer; margin-top: 8px;
+    }
+    .switch-link { margin-top: 1.2rem; font-size: 0.9rem; color: #555; }
+    .switch-link a { color: #764ba2; font-weight: bold; text-decoration: none; cursor: pointer; }
+    .dashboard-wrapper {
+      width: 100%; max-width: 1050px; background: #f8f9fa;
+      border-radius: 20px; overflow: hidden; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+    }
+    .topbar {
+      background: linear-gradient(90deg, #5f27cd, #341f97); color: white;
+      padding: 1.2rem 1.8rem; display: flex; justify-content: space-between; align-items: center;
+    }
+    .topbar button {
+      background: #ff6b6b; border: none; padding: 9px 18px; color: white; border-radius: 8px; font-weight: bold; cursor: pointer;
+    }
+    .dash-content { padding: 1.8rem; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.2rem; margin-bottom: 1.8rem; }
+    .stat-card { padding: 1.4rem; border-radius: 15px; color: white; box-shadow: 0 8px 15px rgba(0,0,0,0.1); }
+    .card-blue { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .card-pink { background: linear-gradient(135deg, #f093fb, #f5576c); }
+    .card-green { background: linear-gradient(135deg, #43e97b, #38f9d7); color: #1e3c2f; }
+    .card-orange { background: linear-gradient(135deg, #fa709a, #fee140); color: #3d1c22; }
+    .stat-card h3 { font-size: 2rem; margin-top: 5px; }
+    .table-box { background: white; padding: 1.4rem; border-radius: 15px; overflow-x: auto; }
+    .add-patient-bar { display: flex; gap: 10px; margin: 1rem 0; flex-wrap: wrap; }
+    .add-patient-bar input, .add-patient-bar select { padding: 10px; border: 2px solid #e0e0e0; border-radius: 8px; flex: 1; }
+    .add-patient-bar button {
+      padding: 10px 18px; background: linear-gradient(90deg, #4facfe, #00f2fe);
+      border: none; border-radius: 8px; color: white; font-weight: bold; cursor: pointer;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f1f3f5; color: #333; }
+    .badge { padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; }
+    .badge-waiting { background: #ffeaa7; color: #d63031; }
+    .badge-done { background: #55efc4; color: #006266; }
+  </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen font-sans">
-    <nav class="bg-blue-700 text-white shadow-md">
-        <div class="max-w-6xl mx-auto px-4 py-3.5 flex justify-between items-center">
-            <div class="font-bold text-lg tracking-wide">MediQueue OPD</div>
-            <div id="nav-user-area" class="hidden flex items-center gap-3 text-sm">
-                <span id="nav-user-badge" class="bg-blue-800 px-3 py-1 rounded-full font-medium"></span>
-                <button onclick="logout()" class="bg-red-500 hover:bg-red-600 px-3 py-1 rounded-lg font-semibold">Logout</button>
-            </div>
-        </div>
-    </nav>
-    <div id="auth-view" class="max-w-md mx-auto px-4 py-10">
-        <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
-            <div class="grid grid-cols-3 text-xs font-bold uppercase text-center border-b border-slate-200 bg-slate-50">
-                <button onclick="switchAuthTab('login')" id="tab-login" class="py-3.5 bg-white text-blue-700 border-b-2 border-blue-700">Login</button>
-                <button onclick="switchAuthTab('patient-signup')" id="tab-patient-signup" class="py-3.5 text-slate-500">Patient Sign Up</button>
-                <button onclick="switchAuthTab('hospital-signup')" id="tab-hospital-signup" class="py-3.5 text-slate-500">Hospital Sign Up</button>
-            </div>
-            <div class="p-6">
-                <div id="auth-error" class="hidden mb-4 p-3 rounded-lg bg-red-50 border border-red-300 text-red-700 text-xs font-medium"></div>
-                <form id="form-login" class="space-y-4">
-                    <h2 class="text-xl font-bold text-slate-800">Welcome Back</h2>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
-                        <input type="email" id="login-email" required placeholder="you@example.com" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-                        <input type="password" id="login-password" required placeholder="Password" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-sm">Sign In</button>
-                    <div class="text-xs text-slate-500 bg-slate-50 p-3 rounded-lg border">
-                        <p class="font-semibold text-slate-700 mb-1">Demo Hospital Admin Login:</p>
-                        <p>Email: <code>admin@cityhospital.com</code> | Pass: <code>admin123</code></p>
-                    </div>
-                </form>
-                <form id="form-patient-signup" class="hidden space-y-3">
-                    <h2 class="text-xl font-bold text-slate-800">Create Patient Account</h2>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
-                        <input type="text" id="p-name" required placeholder="Rahul Sharma" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Email Address</label>
-                        <input type="email" id="p-email" required placeholder="rahul@gmail.com" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
-                        <input type="tel" id="p-phone" required placeholder="9876543210" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-                        <input type="password" id="p-pass" required placeholder="Create password" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-sm">Register as Patient</button>
-                </form>
-                <form id="form-hospital-signup" class="hidden space-y-3">
-                    <h2 class="text-xl font-bold text-slate-800">Register Your Hospital</h2>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hospital Name</label>
-                        <input type="text" id="h-name" required placeholder="Apollo Clinic" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hospital Address</label>
-                        <input type="text" id="h-address" required placeholder="Main Road, Karwar" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Admin Name</label>
-                        <input type="text" id="h-admin" required placeholder="Dr. Kulkarni" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Admin Email</label>
-                        <input type="email" id="h-email" required placeholder="admin@apolloclinic.com" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
-                        <input type="tel" id="h-phone" required placeholder="9876543210" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
-                        <input type="password" id="h-pass" required placeholder="Create admin password" class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-lg text-sm">Create Hospital Account</button>
-                </form>
-            </div>
-        </div>
+<body>
+  <!-- SIGN UP PAGE -->
+  <div id="signupPage" class="auth-card">
+    <h2>Create Account</h2>
+    <p>Join the Colorful OPD Management Portal</p>
+    <form onsubmit="handleSignup(event)">
+      <div class="input-group">
+        <label>Full Name</label>
+        <input type="text" id="signupName" placeholder="Dr. Priya Sharma" required>
+      </div>
+      <div class="input-group">
+        <label>Email Address</label>
+        <input type="email" id="signupEmail" placeholder="priya@hospital.com" required>
+      </div>
+      <div class="input-group">
+        <label>Role</label>
+        <select id="signupRole">
+          <option value="Doctor">Doctor</option>
+          <option value="Receptionist">Receptionist</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="signupPass" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn-colorful">Sign Up & Continue</button>
+    </form>
+    <div class="switch-link">
+      Already have an account? <a onclick="showSection('loginPage')">Login here</a>
     </div>
-    <div id="patient-view" class="hidden max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <div class="flex flex-wrap gap-2 bg-white p-2 rounded-xl shadow-sm border">
-            <button onclick="switchPatientTab('book')" id="ptab-book" class="px-4 py-2 rounded-lg text-sm font-bold bg-blue-600 text-white">Book Appointment & Tokens</button>
-            <button onclick="switchPatientTab('doctors')" id="ptab-doctors" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600">Doctors Information</button>
-            <button onclick="switchPatientTab('settings')" id="ptab-settings" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600">Patient Settings</button>
-        </div>
-        <div id="psec-book" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-sm border h-fit">
-                <h3 class="text-lg font-bold mb-4">Book OPD Token</h3>
-                <form id="book-token-form" class="space-y-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Select Hospital</label>
-                        <select id="book-hospital" onchange="filterDoctorsForBooking()" required class="w-full px-3 py-2 border rounded-lg text-sm bg-white"></select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Select Doctor</label>
-                        <select id="book-doctor" required class="w-full px-3 py-2 border rounded-lg text-sm bg-white"></select>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">Preferred Date</label>
-                            <input type="date" id="book-date" required class="w-full px-3 py-2 border rounded-lg text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">Preferred Time</label>
-                            <input type="time" id="book-time" required value="10:00" class="w-full px-3 py-2 border rounded-lg text-sm">
-                        </div>
-                    </div>
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-sm">Generate Token</button>
-                </form>
-            </div>
-            <div class="lg:col-span-7 bg-white p-6 rounded-xl shadow-sm border">
-                <h3 class="text-lg font-bold mb-1">My Booked Tokens</h3>
-                <p class="text-xs text-slate-500 mb-4">You can print your token slip or cancel only your own appointments.</p>
-                <div id="my-tokens-list" class="space-y-3"></div>
-            </div>
-        </div>
-        <div id="psec-doctors" class="hidden bg-white p-6 rounded-xl shadow-sm border">
-            <h3 class="text-lg font-bold mb-4">Available Doctors & Timings</h3>
-            <div id="public-doctors-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-        </div>
-        <div id="psec-settings" class="hidden max-w-lg bg-white p-6 rounded-xl shadow-sm border">
-            <h3 class="text-lg font-bold mb-4">Patient Profile Settings</h3>
-            <form id="patient-settings-form" class="space-y-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
-                    <input type="text" id="set-p-name" required class="w-full px-3 py-2 border rounded-lg text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Email (Read-Only)</label>
-                    <input type="email" id="set-p-email" disabled class="w-full px-3 py-2 border rounded-lg text-sm bg-slate-100 text-slate-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
-                    <input type="tel" id="set-p-phone" required class="w-full px-3 py-2 border rounded-lg text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">New Password (leave blank to keep current)</label>
-                    <input type="password" id="set-p-pass" placeholder="New password" class="w-full px-3 py-2 border rounded-lg text-sm">
-                </div>
-                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2 rounded-lg text-sm">Save Changes</button>
-            </form>
-        </div>
+  </div>
+
+  <!-- LOGIN PAGE -->
+  <div id="loginPage" class="auth-card hidden">
+    <h2>Welcome Back</h2>
+    <p>Log in to access your OPD Dashboard</p>
+    <form onsubmit="handleLogin(event)">
+      <div class="input-group">
+        <label>Email Address</label>
+        <input type="email" id="loginEmail" placeholder="priya@hospital.com" required>
+      </div>
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="loginPass" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn-colorful">Login to Dashboard</button>
+    </form>
+    <div class="switch-link">
+      New user? <a onclick="showSection('signupPage')">Create an account</a>
     </div>
-    <div id="hospital-view" class="hidden max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <div class="flex flex-wrap gap-2 bg-white p-2 rounded-xl shadow-sm border">
-            <button onclick="switchHospitalTab('queue')" id="htab-queue" class="px-4 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white">Patient Token Queue</button>
-            <button onclick="switchHospitalTab('settings')" id="htab-settings" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600">Hospital & Doctor Settings</button>
-        </div>
-        <div id="hsec-queue" class="bg-white p-6 rounded-xl shadow-sm border">
-            <div class="flex justify-between items-center mb-4">
-                <div>
-                    <h3 id="admin-hospital-title" class="text-lg font-bold">Hospital Appointments</h3>
-                    <p class="text-xs text-slate-500">Manage live patient consultations for your hospital.</p>
-                </div>
-                <button onclick="loadHospitalDashboard()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold">Refresh</button>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-sm">
-                    <thead>
-                        <tr class="border-b bg-slate-50 text-xs uppercase text-slate-500">
-                            <th class="py-3 px-3">Token</th>
-                            <th class="py-3 px-3">Patient & Phone</th>
-                            <th class="py-3 px-3">Doctor</th>
-                            <th class="py-3 px-3">Date & Time</th>
-                            <th class="py-3 px-3">Status</th>
-                            <th class="py-3 px-3">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="hospital-tokens-body" class="divide-y"></tbody>
-                </table>
-            </div>
-        </div>
-        <div id="hsec-settings" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-5 bg-white p-6 rounded-xl shadow-sm border h-fit">
-                <h3 class="text-lg font-bold mb-4">Hospital Profile Settings</h3>
-                <form id="hospital-settings-form" class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Hospital Name</label>
-                        <input type="text" id="set-h-name" required class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Address</label>
-                        <input type="text" id="set-h-address" required class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Reception Contact Phone</label>
-                        <input type="text" id="set-h-phone" required class="w-full px-3 py-2 border rounded-lg text-sm">
-                    </div>
-                    <button type="submit" class="w-full bg-indigo-600 text-white font-bold py-2 rounded-lg text-sm">Update Hospital Info</button>
-                </form>
-            </div>
-            <div class="lg:col-span-7 bg-white p-6 rounded-xl shadow-sm border space-y-5">
-                <div>
-                    <h3 class="text-lg font-bold mb-3">Add New Doctor</h3>
-                    <form id="add-doctor-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input type="text" id="doc-name" required placeholder="Doctor Name (e.g. Dr. Shetty)" class="px-3 py-2 border rounded-lg text-sm">
-                        <input type="text" id="doc-spec" required placeholder="Department (e.g. Dermatology)" class="px-3 py-2 border rounded-lg text-sm">
-                        <input type="text" id="doc-time" required placeholder="Timings (e.g. 10 AM - 2 PM)" class="px-3 py-2 border rounded-lg text-sm">
-                        <input type="text" id="doc-fee" required placeholder="Fee (e.g. Rs. 350)" class="px-3 py-2 border rounded-lg text-sm">
-                        <button type="submit" class="sm:col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-lg text-sm">+ Add Doctor to Hospital</button>
-                    </form>
-                </div>
-                <div>
-                    <h4 class="font-bold text-sm text-slate-700 mb-2">Your Hospital's Doctors</h4>
-                    <div id="admin-doctors-list" class="space-y-2"></div>
-                </div>
-            </div>
-        </div>
+  </div>
+  <!-- COLORFUL OPD DASHBOARD -->
+  <div id="dashboardPage" class="dashboard-wrapper hidden">
+    <div class="topbar">
+      <div>
+        <h2>🏥 Rainbow OPD Dashboard</h2>
+        <small id="welcomeText">Welcome, Staff</small>
+      </div>
+      <button onclick="logout()">Logout</button>
     </div>
-    <div id="print-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
-            <div id="printable-slip" class="border-2 border-dashed border-slate-400 p-5 rounded-xl text-center space-y-2">
-                <p class="text-xs uppercase font-bold tracking-widest text-slate-500">OPD Appointment Token</p>
-                <h3 id="slip-hospital" class="text-lg font-bold text-slate-800">Hospital Name</h3>
-                <div id="slip-code" class="text-4xl font-extrabold text-blue-700 py-2">GEN-01</div>
-                <p id="slip-doctor" class="text-sm font-bold text-slate-700">Dr. Name</p>
-                <div class="text-xs text-slate-600 space-y-1 pt-2 border-t">
-                    <p><b>Patient:</b> <span id="slip-patient"></span></p>
-                    <p><b>Date:</b> <span id="slip-date"></span></p>
-                    <p><b>Time Slot:</b> <span id="slip-time"></span></p>
-                </div>
-                <p class="text-[11px] text-slate-400 pt-2">Please arrive 10 minutes prior to your scheduled time.</p>
-            </div>
-            <div class="flex gap-2 mt-4">
-                <button onclick="window.print()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg text-sm">Print Token</button>
-                <button onclick="closePrintModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 rounded-lg text-sm">Close</button>
-            </div>
+
+    <div class="dash-content">
+      <div class="stats-grid">
+        <div class="stat-card card-blue">
+          <p>Today's Patients</p>
+          <h3 id="totalPatients">3</h3>
         </div>
+        <div class="stat-card card-pink">
+          <p>Waiting in Queue</p>
+          <h3 id="waitingCount">2</h3>
+        </div>
+        <div class="stat-card card-green">
+          <p>Consultations Done</p>
+          <h3>1</h3>
+        </div>
+        <div class="stat-card card-orange">
+          <p>Doctors on Duty</p>
+          <h3>6</h3>
+        </div>
+      </div>
+
+      <div class="table-box">
+        <h3>Live OPD Patient Queue</h3>
+        <div class="add-patient-bar">
+          <input type="text" id="newPatientName" placeholder="Enter Patient Name">
+          <select id="newPatientDept">
+            <option value="General Medicine">General Medicine</option>
+            <option value="Pediatrics">Pediatrics</option>
+            <option value="Orthopedics">Orthopedics</option>
+            <option value="Dermatology">Dermatology</option>
+          </select>
+          <button onclick="addPatient()">+ Add Patient</button>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Token #</th>
+              <th>Patient Name</th>
+              <th>Department</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="patientTableBody">
+            <tr>
+              <td><strong>#101</strong></td>
+              <td>Aarav Kumar</td>
+              <td>General Medicine</td>
+              <td><span class="badge badge-done">Completed</span></td>
+            </tr>
+            <tr>
+              <td><strong>#102</strong></td>
+              <td>Sneha Reddy</td>
+              <td>Pediatrics</td>
+              <td><span class="badge badge-waiting">Waiting</span></td>
+            </tr>
+            <tr>
+              <td><strong>#103</strong></td>
+              <td>Rohan Verma</td>
+              <td>Orthopedics</td>
+              <td><span class="badge badge-waiting">Waiting</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <script src="/app.js"></script>
+  </div>
+  <script>
+    let tokenCounter = 104;
+    let totalCount = 3;
+    let waitingCount = 2;
+
+    function showSection(sectionId) {
+      document.getElementById('signupPage').classList.add('hidden');
+      document.getElementById('loginPage').classList.add('hidden');
+      document.getElementById('dashboardPage').classList.add('hidden');
+      document.getElementById(sectionId).classList.remove('hidden');
+    }
+
+    function handleSignup(e) {
+      e.preventDefault();
+      const user = {
+        name: document.getElementById('signupName').value,
+        email: document.getElementById('signupEmail').value,
+        role: document.getElementById('signupRole').value,
+        pass: document.getElementById('signupPass').value
+      };
+      localStorage.setItem('opdUser', JSON.stringify(user));
+      document.getElementById('loginEmail').value = user.email;
+      alert('Account created! Please log in.');
+      showSection('loginPage');
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const savedUser = JSON.parse(localStorage.getItem('opdUser'));
+      const email = document.getElementById('loginEmail').value;
+      const pass = document.getElementById('loginPass').value;
+
+      if (savedUser && savedUser.email === email && savedUser.pass === pass) {
+        document.getElementById('welcomeText').innerText = `Logged in as: ${savedUser.name} (${savedUser.role})`;
+        showSection('dashboardPage');
+      } else if (!savedUser) {
+        document.getElementById('welcomeText').innerText = `Logged in as: Demo Staff (Doctor)`;
+        showSection('dashboardPage');
+      } else {
+        alert('Incorrect email or password!');
+      }
+    }
+
+    function addPatient() {
+      const nameInput = document.getElementById('newPatientName');
+      const deptInput = document.getElementById('newPatientDept');
+      if (!nameInput.value.trim()) return;
+
+      const row = `<tr>
+        <td><strong>#${tokenCounter++}</strong></td>
+        <td>${nameInput.value}</td>
+        <td>${deptInput.value}</td>
+        <td><span class="badge badge-waiting">Waiting</span></td>
+      </tr>`;
+
+      document.getElementById('patientTableBody').insertAdjacentHTML('beforeend', row);
+      totalCount++;
+      waitingCount++;
+      document.getElementById('totalPatients').innerText = totalCount;
+      document.getElementById('waitingCount').innerText = waitingCount;
+      nameInput.value = '';
+    }
+
+    function logout() {
+      showSection('loginPage');
+    }
+  </script>
 </body>
 </html>
