@@ -12,6 +12,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @SpringBootApplication
@@ -22,7 +24,7 @@ public class OpdApplication {
     public static void main(String[] args) {
         String port = System.getenv("PORT");
         System.setProperty("server.port", port != null ? port : "8080");
-        System.setProperty("spring.datasource.url", "jdbc:h2:mem:opddb;DB_CLOSE_DELAY=-1");
+        System.setProperty("spring.datasource.url", "jdbc:h2:file:./opddata;DB_CLOSE_DELAY=-1");
         System.setProperty("spring.datasource.driverClassName", "org.h2.Driver");
         System.setProperty("spring.datasource.username", "sa");
         System.setProperty("spring.datasource.password", "");
@@ -33,14 +35,16 @@ public class OpdApplication {
     @Bean
     CommandLineRunner initData(HospitalRepo hospitalRepo, UserRepo userRepo, DoctorRepo doctorRepo) {
         return args -> {
-            if (hospitalRepo.count() == 0) {
+            if (userRepo.count() == 0) {
+                userRepo.save(new AppUser("Rakshita (Super Admin)", "rakshita@opd.com", "9999999999", "Admin@1234", "SUPER_ADMIN", null));
+
                 Hospital h1 = hospitalRepo.save(new Hospital("City Care Multispeciality Hospital", "MG Road, Karwar", "08382-220100"));
-                userRepo.save(new AppUser("City Care Admin", "admin@cityhospital.com", "9876543210", "admin123", "HOSPITAL_ADMIN", h1.getId()));
+                userRepo.save(new AppUser("City Care Admin", "admin@cityhospital.com", "9876543210", "Hospital@123", "HOSPITAL_ADMIN", h1.getId()));
                 doctorRepo.save(new Doctor("Dr. Rajesh Rao", "General Medicine", "09:00 AM - 01:00 PM", "Rs. 300", true, h1.getId(), h1.getName()));
                 doctorRepo.save(new Doctor("Dr. Priya Nair", "Pediatrics", "10:00 AM - 02:00 PM", "Rs. 400", true, h1.getId(), h1.getName()));
 
                 Hospital h2 = hospitalRepo.save(new Hospital("Coastal Heart & Ortho Center", "Station Road, Hubli", "0836-2350200"));
-                userRepo.save(new AppUser("Coastal Admin", "admin@coastal.com", "9876500001", "admin123", "HOSPITAL_ADMIN", h2.getId()));
+                userRepo.save(new AppUser("Coastal Admin", "admin@coastal.com", "9876500001", "Hospital@123", "HOSPITAL_ADMIN", h2.getId()));
                 doctorRepo.save(new Doctor("Dr. Vikram Hegde", "Cardiology", "11:00 AM - 04:00 PM", "Rs. 600", true, h2.getId(), h2.getName()));
             }
         };
@@ -66,12 +70,9 @@ public class OpdApplication {
         }
         public Long getId() { return id; }
         public String getName() { return name; }
-        public void setName(String name) { this.name = name; }
         public String getEmail() { return email; }
         public String getPhone() { return phone; }
-        public void setPhone(String phone) { this.phone = phone; }
         public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password; }
         public String getRole() { return role; }
         public Long getHospitalId() { return hospitalId; }
     }
@@ -90,12 +91,10 @@ public class OpdApplication {
         }
         public Long getId() { return id; }
         public String getName() { return name; }
-        public void setName(String name) { this.name = name; }
         public String getAddress() { return address; }
-        public void setAddress(String address) { this.address = address; }
         public String getContactPhone() { return contactPhone; }
-        public void setContactPhone(String contactPhone) { this.contactPhone = contactPhone; }
     }
+
     @Entity
     public static class Doctor {
         @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -119,7 +118,6 @@ public class OpdApplication {
         public String getTimings() { return timings; }
         public String getFee() { return fee; }
         public boolean isAvailable() { return available; }
-        public void setAvailable(boolean available) { this.available = available; }
         public Long getHospitalId() { return hospitalId; }
         public String getHospitalName() { return hospitalName; }
     }
@@ -171,9 +169,8 @@ public class OpdApplication {
         public String getStatus() { return status; }
         public void setStatus(String status) { this.status = status; }
     }
-
     public interface UserRepo extends JpaRepository<AppUser, Long> {
-        Optional<AppUser> findByEmail(String email);
+        Optional<AppUser> findByEmailIgnoreCase(String email);
     }
     public interface HospitalRepo extends JpaRepository<Hospital, Long> {}
     public interface DoctorRepo extends JpaRepository<Doctor, Long> {
@@ -184,6 +181,7 @@ public class OpdApplication {
         List<AppointmentToken> findByHospitalIdOrderByAppointmentDateAscTokenNumberAsc(Long hospitalId);
         List<AppointmentToken> findByDoctorIdAndAppointmentDate(Long doctorId, String appointmentDate);
     }
+
     @RestController
     @RequestMapping("/api")
     @CrossOrigin(origins = "*")
@@ -198,48 +196,77 @@ public class OpdApplication {
             this.doctorRepo = doctorRepo; this.tokenRepo = tokenRepo;
         }
 
+        private void cleanupExpiredTokens() {
+            ZoneId istZone = ZoneId.of("Asia/Kolkata");
+            LocalDateTime nowIst = LocalDateTime.now(istZone);
+            DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
+
+            List<AppointmentToken> all = tokenRepo.findAll();
+            for (AppointmentToken t : all) {
+                try {
+                    LocalDate date = LocalDate.parse(t.getAppointmentDate());
+                    LocalTime time = LocalTime.parse(t.getAppointmentTime().toUpperCase(), timeFmt);
+                    LocalDateTime slotEnd = LocalDateTime.of(date, time).plusMinutes(30);
+                    if (nowIst.isAfter(slotEnd)) {
+                        tokenRepo.delete(t);
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+
+        private boolean isStrongPassword(String pwd) {
+            if (pwd == null || pwd.length() < 8) return false;
+            boolean hasUpper = pwd.chars().anyMatch(Character::isUpperCase);
+            boolean hasLower = pwd.chars().anyMatch(Character::isLowerCase);
+            boolean hasDigit = pwd.chars().anyMatch(Character::isDigit);
+            return hasUpper && hasLower && hasDigit;
+        }
+
         @PostMapping("/auth/signup-patient")
         public ResponseEntity<?> signupPatient(@RequestBody Map<String, String> req) {
-            if (userRepo.findByEmail(req.get("email")).isPresent()) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Email already registered"));
+            String email = req.get("email") != null ? req.get("email").trim().toLowerCase() : "";
+            String phone = req.get("phone") != null ? req.get("phone").trim() : "";
+            String password = req.get("password");
+
+            if (email.isEmpty() || phone.length() < 10) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Valid email and 10-digit mobile number are required."));
             }
-            AppUser user = new AppUser(req.get("name"), req.get("email"), req.get("phone"), req.get("password"), "PATIENT", null);
+            if (!isStrongPassword(password)) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Weak password! Use 8+ characters with uppercase, lowercase, and a number."));
+            }
+            if (userRepo.findByEmailIgnoreCase(email).isPresent()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Email already registered! Please go to the Login tab."));
+            }
+
+            AppUser user = new AppUser(req.get("name").trim(), email, phone, password, "PATIENT", null);
             userRepo.save(user);
             return ResponseEntity.ok(sanitizeUser(user));
         }
 
-        @PostMapping("/auth/signup-hospital")
-        public ResponseEntity<?> signupHospital(@RequestBody Map<String, String> req) {
-            if (userRepo.findByEmail(req.get("email")).isPresent()) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Email already registered"));
-            }
-            Hospital hospital = hospitalRepo.save(new Hospital(req.get("hospitalName"), req.get("address"), req.get("phone")));
-            AppUser admin = new AppUser(req.get("adminName"), req.get("email"), req.get("phone"), req.get("password"), "HOSPITAL_ADMIN", hospital.getId());
-            userRepo.save(admin);
-            return ResponseEntity.ok(sanitizeUser(admin));
-        }
-
         @PostMapping("/auth/login")
         public ResponseEntity<?> login(@RequestBody Map<String, String> req) {
-            Optional<AppUser> opt = userRepo.findByEmail(req.get("email"));
+            String email = req.get("email") != null ? req.get("email").trim().toLowerCase() : "";
+            Optional<AppUser> opt = userRepo.findByEmailIgnoreCase(email);
             if (opt.isEmpty() || !opt.get().getPassword().equals(req.get("password"))) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid email or password"));
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid email or password."));
             }
             return ResponseEntity.ok(sanitizeUser(opt.get()));
         }
 
-        @PutMapping("/patient/{id}/settings")
-        public ResponseEntity<?> updatePatient(@PathVariable Long id, @RequestBody Map<String, String> req) {
-            Optional<AppUser> opt = userRepo.findById(id);
-            if (opt.isEmpty()) return ResponseEntity.notFound().build();
-            AppUser u = opt.get();
-            u.setName(req.get("name"));
-            u.setPhone(req.get("phone"));
-            if (req.get("password") != null && !req.get("password").isBlank()) {
-                u.setPassword(req.get("password"));
+        @PostMapping("/superadmin/{adminId}/hospitals")
+        public ResponseEntity<?> createHospitalBySuperAdmin(@PathVariable Long adminId, @RequestBody Map<String, String> req) {
+            Optional<AppUser> superAdmin = userRepo.findById(adminId);
+            if (superAdmin.isEmpty() || !"SUPER_ADMIN".equals(superAdmin.get().getRole())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access Denied: Only Super Admin can add hospitals."));
             }
-            userRepo.save(u);
-            return ResponseEntity.ok(sanitizeUser(u));
+            String email = req.get("email").trim().toLowerCase();
+            if (userRepo.findByEmailIgnoreCase(email).isPresent()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Admin email already exists."));
+            }
+            Hospital hospital = hospitalRepo.save(new Hospital(req.get("hospitalName"), req.get("address"), req.get("phone")));
+            AppUser hospitalAdmin = new AppUser(req.get("adminName"), email, req.get("phone"), req.get("password"), "HOSPITAL_ADMIN", hospital.getId());
+            userRepo.save(hospitalAdmin);
+            return ResponseEntity.ok(hospital);
         }
 
         @GetMapping("/hospitals")
@@ -248,23 +275,6 @@ public class OpdApplication {
         @GetMapping("/doctors")
         public List<Doctor> getAllDoctors() { return doctorRepo.findAll(); }
 
-        @GetMapping("/hospital/{hospitalId}")
-        public ResponseEntity<Hospital> getHospital(@PathVariable Long hospitalId) {
-            return hospitalRepo.findById(hospitalId).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
-        }
-
-        @PutMapping("/hospital/{hospitalId}")
-        public ResponseEntity<?> updateHospital(@PathVariable Long hospitalId, @RequestBody Map<String, String> req) {
-            Optional<Hospital> opt = hospitalRepo.findById(hospitalId);
-            if (opt.isEmpty()) return ResponseEntity.notFound().build();
-            Hospital h = opt.get();
-            h.setName(req.get("name"));
-            h.setAddress(req.get("address"));
-            h.setContactPhone(req.get("contactPhone"));
-            hospitalRepo.save(h);
-            return ResponseEntity.ok(h);
-        }
-
         @PostMapping("/hospital/{hospitalId}/doctors")
         public ResponseEntity<?> addDoctor(@PathVariable Long hospitalId, @RequestBody Map<String, String> req) {
             Hospital h = hospitalRepo.findById(hospitalId).orElseThrow();
@@ -272,24 +282,9 @@ public class OpdApplication {
             return ResponseEntity.ok(doctorRepo.save(doc));
         }
 
-        @PutMapping("/hospital/{hospitalId}/doctors/{docId}/toggle")
-        public ResponseEntity<?> toggleDoctor(@PathVariable Long hospitalId, @PathVariable Long docId) {
-            Doctor d = doctorRepo.findById(docId).orElseThrow();
-            if (!d.getHospitalId().equals(hospitalId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-            d.setAvailable(!d.isAvailable());
-            return ResponseEntity.ok(doctorRepo.save(d));
-        }
-
-        @DeleteMapping("/hospital/{hospitalId}/doctors/{docId}")
-        public ResponseEntity<?> deleteDoctor(@PathVariable Long hospitalId, @PathVariable Long docId) {
-            Doctor d = doctorRepo.findById(docId).orElseThrow();
-            if (!d.getHospitalId().equals(hospitalId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-            doctorRepo.delete(d);
-            return ResponseEntity.ok(Map.of("deleted", true));
-        }
-
         @PostMapping("/tokens/book")
         public ResponseEntity<?> bookToken(@RequestBody Map<String, Object> req) {
+            cleanupExpiredTokens();
             Long patientId = Long.valueOf(req.get("patientId").toString());
             Long doctorId = Long.valueOf(req.get("doctorId").toString());
             String date = req.get("appointmentDate").toString();
@@ -297,10 +292,6 @@ public class OpdApplication {
 
             AppUser patient = userRepo.findById(patientId).orElseThrow();
             Doctor doc = doctorRepo.findById(doctorId).orElseThrow();
-
-            if (!doc.isAvailable()) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Selected doctor is currently unavailable"));
-            }
 
             List<AppointmentToken> existing = tokenRepo.findByDoctorIdAndAppointmentDate(doctorId, date);
             int nextNum = existing.stream().mapToInt(AppointmentToken::getTokenNumber).max().orElse(0) + 1;
@@ -326,6 +317,7 @@ public class OpdApplication {
 
         @GetMapping("/tokens/patient/{patientId}")
         public List<AppointmentToken> getPatientTokens(@PathVariable Long patientId) {
+            cleanupExpiredTokens();
             return tokenRepo.findByPatientIdOrderByIdDesc(patientId);
         }
 
@@ -333,31 +325,28 @@ public class OpdApplication {
         public ResponseEntity<?> deleteOwnToken(@PathVariable Long tokenId, @PathVariable Long patientId) {
             Optional<AppointmentToken> opt = tokenRepo.findById(tokenId);
             if (opt.isEmpty()) return ResponseEntity.notFound().build();
-            AppointmentToken token = opt.get();
-
-            if (!token.getPatientId().equals(patientId)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access Denied: You can only delete your own token."));
+            if (!opt.get().getPatientId().equals(patientId)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access Denied."));
             }
-            tokenRepo.delete(token);
+            tokenRepo.delete(opt.get());
             return ResponseEntity.ok(Map.of("deleted", true));
         }
 
         @GetMapping("/tokens/hospital/{hospitalId}")
         public List<AppointmentToken> getHospitalTokens(@PathVariable Long hospitalId) {
+            cleanupExpiredTokens();
             return tokenRepo.findByHospitalIdOrderByAppointmentDateAscTokenNumberAsc(hospitalId);
         }
 
         @PutMapping("/tokens/{tokenId}/hospital/{hospitalId}/status")
         public ResponseEntity<?> updateTokenStatus(@PathVariable Long tokenId, @PathVariable Long hospitalId, @RequestBody Map<String, String> req) {
             AppointmentToken token = tokenRepo.findById(tokenId).orElseThrow();
-            if (!token.getHospitalId().equals(hospitalId)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-            }
+            if (!token.getHospitalId().equals(hospitalId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             token.setStatus(req.get("status"));
             return ResponseEntity.ok(tokenRepo.save(token));
+     
         }
-
-        private Map<String, Object> sanitizeUser(AppUser u) {
+            private Map<String, Object> sanitizeUser(AppUser u) {
             Map<String, Object> map = new HashMap<>();
             map.put("id", u.getId());
             map.put("name", u.getName());
@@ -369,3 +358,4 @@ public class OpdApplication {
         }
     }
 }
+
