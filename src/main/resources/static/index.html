@@ -3,143 +3,734 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hospital OPD Token System</title>
+    <title>MediFlow Enterprise | Hospital OPD & Queue Management</title>
+    <link href="https://googleapis.com" rel="stylesheet">
     <style>
-        body { font-family: Arial, sans-serif; background: #f4f7f9; margin: 0; padding: 20px; color: #333; }
-        .container { max-width: 900px; margin: auto; }
-        h1 { text-align: center; color: #0f4c81; }
-        .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        .now-serving { background: #0f4c81; color: #fff; text-align: center; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
-        .now-serving h2 { margin: 0; font-size: 18px; font-weight: normal; }
-        .now-serving .big-token { font-size: 42px; font-weight: bold; margin: 8px 0; }
-        form { display: flex; gap: 10px; flex-wrap: wrap; }
-        input, select, button { padding: 12px; font-size: 16px; border-radius: 6px; border: 1px solid #ccc; }
-        input, select { flex: 1; min-width: 200px; }
-        button { background: #0f4c81; color: white; border: none; cursor: pointer; font-weight: bold; }
-        button:hover { background: #09355c; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
-        th { background: #f0f4f8; }
-        .badge { padding: 5px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
-        .WAITING { background: #fff3cd; color: #856404; }
-        .IN_PROGRESS { background: #d4edda; color: #155724; }
-        .COMPLETED { background: #e2e3e5; color: #383d41; }
-        .action-btn { padding: 6px 10px; font-size: 13px; margin-right: 5px; }
-        .btn-call { background: #28a745; }
-        .btn-done { background: #6c757d; }
-        .btn-del { background: #dc3545; }
+        :root {
+            --primary: #0284c7; --primary-dark: #0369a1; --dark: #0f172a;
+            --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+            --border: #e2e8f0; --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+        }
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); }
+
+        /* Auth Screen */
+        #authScreen {
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%); padding: 20px;
+        }
+        .auth-card {
+            background: white; width: 100%; max-width: 430px; padding: 32px;
+            border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35);
+        }
+        .auth-logo { font-size: 24px; font-weight: 800; color: var(--dark); text-align: center; margin-bottom: 6px; }
+        .auth-logo span { color: var(--primary); }
+        .auth-sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+        .auth-tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+        .auth-tab {
+            flex: 1; text-align: center; padding: 10px; font-weight: 600; font-size: 14px;
+            cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent;
+        }
+        .auth-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .link-btn { background: none; border: none; color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; }
+        .demo-banner {
+            background: #f0f9ff; border: 1px dashed #7dd3fc; padding: 10px; border-radius: 8px;
+            font-size: 12px; color: #0369a1; margin-top: 16px; text-align: center;
+        }
+
+        /* Dashboard Layout */
+        #appScreen { display: none; }
+        .navbar {
+            background: var(--dark); color: white; padding: 12px 24px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        .hosp-title { font-size: 18px; font-weight: 800; }
+        .hosp-tag { font-size: 11px; color: #38bdf8; display: block; }
+        .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .nav-btn {
+            background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+            padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+        }
+        .nav-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .save-pill {
+            background: rgba(16, 185, 129, 0.15); color: #34d399; padding: 5px 10px;
+            border-radius: 99px; font-size: 11px; font-weight: 600;
+        }
+
+        .container { max-width: 1360px; margin: 22px auto; padding: 0 20px; }
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .stat-card { background: white; padding: 18px; border-radius: 12px; border: 1px solid var(--border); }
+        .stat-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+        .stat-val { font-size: 28px; font-weight: 800; margin-top: 4px; }
+
+        .serving-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 22px; }
+        .room-card {
+            background: linear-gradient(135deg, #0284c7, #0369a1); color: white;
+            padding: 16px 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(2,132,199,0.2);
+        }
+        .room-token { font-size: 32px; font-weight: 800; margin: 6px 0 2px; }
+
+        .main-grid { display: grid; grid-template-columns: 380px 1fr; gap: 22px; align-items: start; }
+        @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+
+        .panel { background: white; border-radius: 12px; padding: 22px; border: 1px solid var(--border); }
+        .panel-title { font-size: 16px; font-weight: 700; margin: 0 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+
+        .form-group { margin-bottom: 12px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+        input, select {
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 14px; outline: none;
+        }
+        input:focus, select:focus { border-color: var(--primary); }
+        .btn-primary {
+            width: 100%; background: var(--primary); color: white; border: none;
+            padding: 11px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer;
+        }
+        .btn-primary:hover { background: var(--primary-dark); }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 11px; text-transform: uppercase; color: var(--muted); padding: 10px; border-bottom: 2px solid var(--border); }
+        td { padding: 11px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+        .badge { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+        .prio-EMERGENCY { background: #fee2e2; color: #b91c1c; }
+        .prio-SENIOR { background: #fef3c7; color: #b45309; }
+        .prio-NORMAL { background: #e0f2fe; color: #0369a1; }
+        .status-WAITING { background: #f1f5f9; color: #475569; }
+        .status-IN_PROGRESS { background: #dcfce7; color: #15803d; }
+        .status-COMPLETED { background: #e2e8f0; color: #64748b; text-decoration: line-through; }
+
+        .act-btn { border: none; padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; margin: 2px; display: inline-block; }
+        .btn-call { background: var(--success); color: white; }
+        .btn-done { background: #475569; color: white; }
+        .btn-wa { background: #25d366; color: white; text-decoration: none; }
+        .btn-mail { background: #e0f2fe; color: #0369a1; text-decoration: none; }
+        .btn-del { background: #fee2e2; color: #b91c1c; }
+
+        body.tv-mode .reception-only { display: none !important; }
+        body.tv-mode .main-grid { grid-template-columns: 1fr; }
+
+        .modal-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65);
+            justify-content: center; align-items: center; z-index: 999;
+        }
+        .slip-box { background: white; width: 350px; padding: 24px; border-radius: 12px; text-align: center; }
+        .slip-token { font-size: 36px; font-weight: 800; border: 2px dashed #0f172a; padding: 8px; margin: 12px 0; }
     </style>
 </head>
 <body>
-<div class="container">
-    <h1>Hospital OPD Token System</h1>
+<!-- ==================== 1. AUTHENTICATION SCREEN ==================== -->
+<div id="authScreen">
+    <div class="auth-card">
+        <div class="auth-logo">🏥 MediFlow <span>Enterprise</span></div>
+        <div class="auth-sub">Cloud Hospital OPD & Queue Management Portal</div>
 
-    <!-- Now Serving Display -->
-    <div class="now-serving">
-        <h2>NOW SERVING</h2>
-        <div class="big-token" id="servingDisplay">None</div>
-    </div>
+        <div class="auth-tabs" id="authTabs">
+            <div class="auth-tab active" onclick="switchAuthTab('login')">Staff Login</div>
+            <div class="auth-tab" onclick="switchAuthTab('signup')">Create Account</div>
+        </div>
 
-    <!-- Add Token Form -->
-    <div class="card">
-        <h3>Add New Patient to Queue</h3>
-        <form id="tokenForm">
-            <input type="text" id="patientName" placeholder="Enter Patient Name" required>
-            <select id="department" required>
-                <option value="General Medicine">General Medicine</option>
-                <option value="Cardiology">Cardiology</option>
-                <option value="Orthopedics">Orthopedics</option>
-                <option value="Pediatrics">Pediatrics</option>
-                <option value="Dental">Dental</option>
-            </select>
-            <button type="submit">+ Add Token</button>
+        <!-- LOGIN FORM -->
+        <form id="loginForm">
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" id="loginEmail" placeholder="admin@mediflow.com" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" placeholder="••••••••" required>
+            </div>
+            <div style="text-align: right; margin-bottom: 14px;">
+                <button type="button" class="link-btn" onclick="switchAuthTab('forgot')">Forgot Password?</button>
+            </div>
+            <button type="submit" class="btn-primary">Sign In to Portal</button>
         </form>
+
+        <!-- SIGN UP FORM -->
+        <form id="signupForm" style="display:none;">
+            <div class="form-group">
+                <label>Full Name / Doctor Name</label>
+                <input type="text" id="regName" placeholder="Dr. Priya Sharma" required>
+            </div>
+            <div class="form-group">
+                <label>Hospital / Work Email</label>
+                <input type="email" id="regEmail" placeholder="priya@hospital.com" required>
+            </div>
+            <div class="form-group">
+                <label>Mobile Number</label>
+                <input type="tel" id="regPhone" placeholder="9876543210" required>
+            </div>
+            <div class="form-group">
+                <label>Create Password</label>
+                <input type="password" id="regPassword" placeholder="Min 6 characters" required>
+            </div>
+            <button type="submit" class="btn-primary">Register & Launch Dashboard</button>
+        </form>
+
+        <!-- FORGOT PASSWORD FORM -->
+        <div id="forgotForm" style="display:none;">
+            <h4 style="margin:0 0 12px;">Reset Your Password</h4>
+            <div class="form-group">
+                <label>Registered Email</label>
+                <input type="email" id="forgotEmail" placeholder="admin@mediflow.com">
+            </div>
+            <button type="button" class="btn-primary" onclick="sendOtp()" style="margin-bottom:14px;">Send 6-Digit OTP</button>
+
+            <div id="otpVerifyBox" style="display:none; border-top:1px solid #eee; padding-top:12px;">
+                <div class="form-group">
+                    <label>Enter OTP</label>
+                    <input type="text" id="resetOtp" placeholder="6-digit code">
+                </div>
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input type="password" id="resetNewPass" placeholder="New password">
+                </div>
+                <button type="button" class="btn-primary" onclick="confirmReset()">Update Password</button>
+            </div>
+            <div style="text-align:center; margin-top:12px;">
+                <button type="button" class="link-btn" onclick="switchAuthTab('login')">← Back to Login</button>
+            </div>
+        </div>
+
+        <div class="demo-banner">
+            <strong>Quick Access:</strong> Use <code>admin@mediflow.com</code> / <code>admin123</code><br>
+            <button type="button" class="link-btn" style="margin-top:4px;" onclick="fillDemo()">Click here to auto-fill & login</button>
+        </div>
+    </div>
+</div>
+<!-- ==================== 2. MAIN APPLICATION DASHBOARD ==================== -->
+<div id="appScreen">
+    <div class="navbar">
+        <div>
+            <div class="hosp-title" id="navHospName">MediFlow Multispeciality Hospital</div>
+            <span class="hosp-tag" id="navHospTag">Compassionate Care • Zero Wait Time</span>
+        </div>
+        <div class="nav-links">
+            <span class="save-pill" id="autoSaveBadge">✓ Auto-Saved</span>
+            <button class="nav-btn active" id="tabQueue" onclick="switchView('queue')">OPD Queue</button>
+            <button class="nav-btn" id="tabTv" onclick="switchView('tv')">Waiting Room TV</button>
+            <button class="nav-btn" id="tabDoctors" onclick="switchView('doctors')">Doctors & Rooms</button>
+            <button class="nav-btn" id="tabNotif" onclick="switchView('notif')">Notifications Log</button>
+            <button class="nav-btn" id="tabSettings" onclick="switchView('settings')">Hospital Settings</button>
+            <button class="nav-btn" style="background:#7f1d1d; border-color:#991b1b;" onclick="logout()">Logout</button>
+        </div>
     </div>
 
-    <!-- Live Queue Table -->
-    <div class="card">
-        <h3>Live OPD Queue</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th>Token #</th>
-                    <th>Patient Name</th>
-                    <th>Department</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody id="queueBody"></tbody>
-        </table>
+    <div class="container">
+        <!-- VIEW 1: OPD QUEUE & TV DISPLAY -->
+        <div id="view-queue" class="view-section active">
+            <div class="stats-grid">
+                <div class="stat-card"><div class="stat-label">Waiting Patients</div><div class="stat-val" id="statWaiting" style="color:#0284c7;">0</div></div>
+                <div class="stat-card"><div class="stat-label">In Consultation</div><div class="stat-val" id="statActive" style="color:#10b981;">0</div></div>
+                <div class="stat-card"><div class="stat-label">Completed Today</div><div class="stat-val" id="statCompleted">0</div></div>
+                <div class="stat-card"><div class="stat-label">Est. Wait Time</div><div class="stat-val" id="statWaitTime" style="color:#f59e0b;">0 mins</div></div>
+            </div>
+
+            <div class="serving-grid" id="activeRoomsGrid"></div>
+
+            <div class="main-grid">
+                <div class="panel reception-only">
+                    <div class="panel-title">Issue New OPD Token</div>
+                    <form id="tokenForm">
+                        <div class="form-group">
+                            <label>Patient Full Name *</label>
+                            <input type="text" id="pName" placeholder="e.g., Arjun Mehta" required>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Age *</label>
+                                <input type="number" id="pAge" placeholder="35" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Gender</label>
+                                <select id="pGender"><option>Male</option><option>Female</option><option>Other</option></select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Mobile (SMS/WhatsApp)</label>
+                                <input type="tel" id="pPhone" placeholder="9876543210">
+                            </div>
+                            <div class="form-group">
+                                <label>Email (Optional)</label>
+                                <input type="email" id="pEmail" placeholder="patient@mail.com">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Assign Doctor & Department *</label>
+                            <select id="pDoctorSelect" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Triage Priority</label>
+                            <select id="pPriority">
+                                <option value="NORMAL">Normal Consultation</option>
+                                <option value="SENIOR">Senior Citizen (60+) / Pregnant</option>
+                                <option value="EMERGENCY">Emergency / Urgent Care</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn-primary">+ Generate Token & Notify Patient</button>
+                    </form>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-title">
+                        <span>Live Consultation Queue</span>
+                        <button class="act-btn btn-del reception-only" onclick="clearCompleted()">Clear Completed</button>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-bottom:14px;">
+                        <input type="text" id="searchInput" placeholder="Search token, patient, mobile..." onkeyup="renderQueueTable()">
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Token</th>
+                                    <th>Patient & Contact</th>
+                                    <th>Doctor & Room</th>
+                                    <th>Priority</th>
+                                    <th>Status</th>
+                                    <th class="reception-only">Actions & Notify</th>
+                                </tr>
+                            </thead>
+                            <tbody id="queueBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: DOCTORS & ROOMS MANAGER -->
+        <div id="view-doctors" class="view-section">
+            <div class="main-grid">
+                <div class="panel">
+                    <div class="panel-title">Add New Doctor / Counter</div>
+                    <form id="doctorForm">
+                        <div class="form-group">
+                            <label>Doctor Name *</label>
+                            <input type="text" id="docName" placeholder="Dr. Kavita Iyer" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Department *</label>
+                            <input type="text" id="docDept" placeholder="e.g., Dermatology, ENT, Dental" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Room / Counter Number *</label>
+                            <input type="text" id="docRoom" placeholder="Room 302" required>
+                        </div>
+                        <button type="submit" class="btn-primary">+ Save Doctor Profile</button>
+                    </form>
+                </div>
+                <div class="panel">
+                    <div class="panel-title">Hospital Doctors Directory (Auto-Synced)</div>
+                    <table>
+                        <thead>
+                            <tr><th>Doctor</th><th>Department</th><th>Room</th><th>Availability</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="doctorsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: NOTIFICATIONS LOG -->
+        <div id="view-notif" class="view-section">
+            <div class="panel">
+                <div class="panel-title">Automated SMS, WhatsApp & Email Dispatch Log</div>
+                <table>
+                    <thead>
+                        <tr><th>Time</th><th>Channel</th><th>Recipient</th><th>Message Sent</th></tr>
+                    </thead>
+                    <tbody id="notifBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- VIEW 4: HOSPITAL SETTINGS (AUTO-SAVE) -->
+        <div id="view-settings" class="view-section">
+            <div class="panel" style="max-width: 650px; margin: auto;">
+                <div class="panel-title">
+                    <span>Hospital Profile & Queue Rules</span>
+                    <span style="font-size:12px; color:#10b981;">⚡ Changes Auto-Save Automatically</span>
+                </div>
+                <div class="form-group">
+                    <label>Hospital / Clinic Name</label>
+                    <input type="text" id="setHospName" oninput="triggerAutoSaveSettings()">
+                </div>
+                <div class="form-group">
+                    <label>Tagline / Subtitle</label>
+                    <input type="text" id="setTagline" oninput="triggerAutoSaveSettings()">
+                </div>
+                <div class="form-group">
+                    <label>Hospital Address (Printed on OPD Slips)</label>
+                    <input type="text" id="setAddress" oninput="triggerAutoSaveSettings()">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Emergency Helpline Phone</label>
+                        <input type="text" id="setHelpline" oninput="triggerAutoSaveSettings()">
+                    </div>
+                    <div class="form-group">
+                        <label>Avg. Consultation Time (Mins/Patient)</label>
+                        <input type="number" id="setAvgMins" min="1" max="60" oninput="triggerAutoSaveSettings()">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PRINTABLE OPD TOKEN SLIP MODAL -->
+<div class="modal-overlay" id="slipModal" onclick="if(event.target.id==='slipModal') this.style.display='none'">
+    <div class="slip-box">
+        <div style="font-weight:800; font-size:16px;" id="slipHospName">MEDIFLOW HOSPITAL</div>
+<!-- PRINTABLE OPD TOKEN SLIP MODAL -->
+<div class="modal-overlay" id="slipModal" onclick="if(event.target.id==='slipModal') this.style.display='none'">
+    <div class="slip-box">
+        <div style="font-weight:800; font-size:16px;" id="slipHospName">MEDIFLOW HOSPITAL</div>
+        <div style="font-size:11px; color:#64748b;" id="slipHospAddr">OPD Consultation Receipt</div>
+        <div class="slip-token" id="slipCode">GEN-101</div>
+        <div id="slipDetails" style="text-align:left; font-size:13px; line-height:1.8; border-top:1px solid #eee; padding-top:10px;"></div>
+        <div style="margin-top:16px; display:flex; gap:8px;">
+            <button class="btn-primary" onclick="window.print()">Print Slip</button>
+            <button class="btn-primary" style="background:#64748b;" onclick="document.getElementById('slipModal').style.display='none'">Close</button>
+        </div>
     </div>
 </div>
 
 <script>
-    const API_URL = '/api/tokens';
+    let currentUser = JSON.parse(localStorage.getItem('mediflow_user') || 'null');
+    let hospitalSettings = {};
+    let doctorsList = [];
+    let tokensList = [];
+    let saveTimer = null;
 
-    // Load queue on page load
-    document.addEventListener('DOMContentLoaded', loadQueue);
-
-    // Handle Add Token submission
-    document.getElementById('tokenForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const patientName = document.getElementById('patientName').value.trim();
-        const department = document.getElementById('department').value;
-
-        const res = await fetch(API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ patientName, department })
-        });
-
-        if (res.ok) {
-            document.getElementById('tokenForm').reset();
-            loadQueue();
-        } else {
-            alert('Error adding token');
+    document.addEventListener('DOMContentLoaded', () => {
+        if (currentUser) {
+            enterApp();
         }
     });
 
-    // Fetch and render all tokens
-    async function loadQueue() {
-        const res = await fetch(API_URL);
-        const tokens = await res.json();
-        const tbody = document.getElementById('queueBody');
-        tbody.innerHTML = '';
+    function fillDemo() {
+        document.getElementById('loginEmail').value = 'admin@mediflow.com';
+        document.getElementById('loginPassword').value = 'admin123';
+        document.getElementById('loginForm').dispatchEvent(new Event('submit'));
+    }
 
-        let currentServing = 'None';
+    function switchAuthTab(tab) {
+        document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
+        document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+        document.getElementById('signupForm').style.display = tab === 'signup' ? 'block' : 'none';
+        document.getElementById('forgotForm').style.display = tab === 'forgot' ? 'block' : 'none';
+        if (tab === 'login') document.querySelectorAll('.auth-tab')[0].classList.add('active');
+        if (tab === 'signup') document.querySelectorAll('.auth-tab')[1].classList.add('active');
+    }
 
-        tokens.forEach(token => {
-            if (token.status === 'IN_PROGRESS') {
-                currentServing = `#${token.tokenNumber} - ${token.patientName} (${token.department})`;
-            }
-
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><strong>#${token.tokenNumber}</strong></td>
-                <td>${token.patientName}</td>
-                <td>${token.department}</td>
-                <td><span class="badge ${token.status}">${token.status}</span></td>
-                <td>
-                    ${token.status === 'WAITING' ? `<button class="action-btn btn-call" onclick="updateStatus(${token.tokenNumber}, 'IN_PROGRESS')">Call</button>` : ''}
-                    ${token.status === 'IN_PROGRESS' ? `<button class="action-btn btn-done" onclick="updateStatus(${token.tokenNumber}, 'COMPLETED')">Complete</button>` : ''}
-                    <button class="action-btn btn-del" onclick="deleteToken(${token.tokenNumber})">Remove</button>
-                </td>
-            `;
-            tbody.appendChild(tr);
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/auth/login', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                email: document.getElementById('loginEmail').value,
+                password: document.getElementById('loginPassword').value
+            })
         });
+        const data = await res.json();
+        if (data.success) {
+            localStorage.setItem('mediflow_user', JSON.stringify(data.user));
+            currentUser = data.user;
+            enterApp();
+        } else {
+            alert(data.message);
+        }
+    });
 
-        document.getElementById('servingDisplay').textContent = currentServing;
+    document.getElementById('signupForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/auth/signup', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                fullName: document.getElementById('regName').value,
+                email: document.getElementById('regEmail').value,
+                phone: document.getElementById('regPhone').value,
+                password: document.getElementById('regPassword').value
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            localStorage.setItem('mediflow_user', JSON.stringify(data.user));
+            currentUser = data.user;
+            enterApp();
+        } else {
+            alert(data.message);
+        }
+    });
+
+    async function sendOtp() {
+        const email = document.getElementById('forgotEmail').value;
+        const res = await fetch('/api/auth/forgot-password', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (data.success) {
+            alert('OTP Sent! (Demo OTP Code: ' + data.otp + ')');
+            document.getElementById('otpVerifyBox').style.display = 'block';
+        } else {
+            alert(data.message);
+        }
     }
 
-    async function updateStatus(tokenNumber, status) {
-        await fetch(`${API_URL}/${tokenNumber}/status?status=${status}`, { method: 'PUT' });
-        loadQueue();
+    async function confirmReset() {
+        const res = await fetch('/api/auth/reset-password', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                email: document.getElementById('forgotEmail').value,
+                otp: document.getElementById('resetOtp').value,
+                newPassword: document.getElementById('resetNewPass').value
+            })
+        });
+        const data = await res.json();
+        alert(data.message);
+        if (data.success) switchAuthTab('login');
     }
 
-    async function deleteToken(tokenNumber) {
-        await fetch(`${API_URL}/${tokenNumber}`, { method: 'DELETE' });
-        loadQueue();
+    function logout() {
+        localStorage.removeItem('mediflow_user');
+        location.reload();
+    }
+
+    async function enterApp() {
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('appScreen').style.display = 'block';
+        await syncAllData();
+        setInterval(syncAllData, 4000);
+    }
+
+    async function syncAllData() {
+        const [setRes, docRes, tokRes, notifRes] = await Promise.all([
+            fetch('/api/settings'), fetch('/api/doctors'), fetch('/api/tokens'), fetch('/api/notifications')
+        ]);
+        hospitalSettings = await setRes.json();
+        doctorsList = await docRes.json();
+        tokensList = await tokRes.json();
+        const notifs = await notifRes.json();
+
+        applySettingsUI();
+        renderDoctorsUI();
+        renderQueueUI();
+        renderNotificationsUI(notifs);
+    }
+
+    function switchView(view) {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+        document.body.classList.remove('tv-mode');
+
+        if (view === 'tv') {
+            document.body.classList.add('tv-mode');
+            document.getElementById('tabTv').classList.add('active');
+            document.getElementById('view-queue').classList.add('active');
+        } else {
+            document.getElementById('tab' + view.charAt(0).toUpperCase() + view.slice(1)).classList.add('active');
+            document.getElementById('view-' + view).classList.add('active');
+        }
+    }
+
+    function applySettingsUI() {
+        document.getElementById('navHospName').textContent = hospitalSettings.hospitalName;
+        document.getElementById('navHospTag').textContent = hospitalSettings.tagline + ' | Helpline: ' + hospitalSettings.helpline;
+
+        if (document.activeElement.tagName !== 'INPUT') {
+            document.getElementById('setHospName').value = hospitalSettings.hospitalName || '';
+            document.getElementById('setTagline').value = hospitalSettings.tagline || '';
+            document.getElementById('setAddress').value = hospitalSettings.address || '';
+            document.getElementById('setHelpline').value = hospitalSettings.helpline || '';
+            document.getElementById('setAvgMins').value = hospitalSettings.avgConsultMins || 7;
+        }
+    }
+
+    function triggerAutoSaveSettings() {
+        const badge = document.getElementById('autoSaveBadge');
+        badge.textContent = 'Saving...';
+        badge.style.color = '#fbbf24';
+
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(async () => {
+            const payload = {
+                hospitalName: document.getElementById('setHospName').value,
+                tagline: document.getElementById('setTagline').value,
+                address: document.getElementById('setAddress').value,
+                helpline: document.getElementById('setHelpline').value,
+                avgConsultMins: parseInt(document.getElementById('setAvgMins').value) || 7
+            };
+            await fetch('/api/settings', {
+                method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+            });
+            badge.textContent = 'Auto-Saved';
+            badge.style.color = '#34d399';
+            syncAllData();
+        }, 500);
+    }
+    function renderDoctorsUI() {
+        const select = document.getElementById('pDoctorSelect');
+        const currentVal = select.value;
+        select.innerHTML = doctorsList.filter(d => d.available).map(d =>
+            '<option value="' + d.department + '|' + d.name + '|' + d.roomNumber + '">' +
+            d.department + ' — ' + d.name + ' (' + d.roomNumber + ')</option>'
+        ).join('');
+        if (currentVal) select.value = currentVal;
+
+        document.getElementById('doctorsBody').innerHTML = doctorsList.map(d => {
+            const badgeClass = d.available ? 'status-IN_PROGRESS' : 'prio-EMERGENCY';
+            const badgeText = d.available ? 'ONLINE' : 'ON BREAK';
+            return '<tr>' +
+                '<td><strong>' + d.name + '</strong></td>' +
+                '<td>' + d.department + '</td>' +
+                '<td>' + d.roomNumber + '</td>' +
+                '<td><span class="badge ' + badgeClass + '">' + badgeText + '</span></td>' +
+                '<td>' +
+                    '<button class="act-btn btn-mail" onclick="toggleDoctor(' + d.id + ')">Toggle Status</button>' +
+                    '<button class="act-btn btn-del" onclick="deleteDoctor(' + d.id + ')">Remove</button>' +
+                '</td>' +
+            '</tr>';
+        }).join('');
+    }
+
+    document.getElementById('doctorForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await fetch('/api/doctors', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                name: document.getElementById('docName').value,
+                department: document.getElementById('docDept').value,
+                roomNumber: document.getElementById('docRoom').value
+            })
+        });
+        document.getElementById('doctorForm').reset();
+        syncAllData();
+    });
+
+    async function toggleDoctor(id) { await fetch('/api/doctors/' + id + '/toggle', { method: 'PUT' }); syncAllData(); }
+    async function deleteDoctor(id) { await fetch('/api/doctors/' + id, { method: 'DELETE' }); syncAllData(); }
+
+    document.getElementById('tokenForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const parts = document.getElementById('pDoctorSelect').value.split('|');
+        const res = await fetch('/api/tokens', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                patientName: document.getElementById('pName').value,
+                age: parseInt(document.getElementById('pAge').value),
+                gender: document.getElementById('pGender').value,
+                phone: document.getElementById('pPhone').value,
+                email: document.getElementById('pEmail').value,
+                department: parts[0],
+                doctorName: parts[1],
+                roomNumber: parts[2],
+                priority: document.getElementById('pPriority').value
+            })
+        });
+        const created = await res.json();
+        document.getElementById('tokenForm').reset();
+        await syncAllData();
+        openSlip(created);
+    });
+
+    function renderQueueUI() {
+        const waiting = tokensList.filter(t => t.status === 'WAITING');
+        const active = tokensList.filter(t => t.status === 'IN_PROGRESS');
+        const completed = tokensList.filter(t => t.status === 'COMPLETED');
+
+        document.getElementById('statWaiting').textContent = waiting.length;
+        document.getElementById('statActive').textContent = active.length;
+        document.getElementById('statCompleted').textContent = completed.length;
+        document.getElementById('statWaitTime').textContent = (waiting.length * (hospitalSettings.avgConsultMins || 7)) + ' mins';
+
+        const grid = document.getElementById('activeRoomsGrid');
+        if (active.length) {
+            grid.innerHTML = active.map(t =>
+                '<div class="room-card">' +
+                    '<div style="font-size:12px; opacity:0.9;">' + t.department.toUpperCase() + ' | ' + t.roomNumber + '</div>' +
+                    '<div class="room-token">' + t.tokenCode + '</div>' +
+                    '<div>' + t.patientName + ' (' + t.doctorName + ')</div>' +
+                '</div>'
+            ).join('');
+        } else {
+            grid.innerHTML = '<div class="room-card" style="background:#334155;"><div>WAITING ROOM</div><div class="room-token">Ready</div><div>Click "Call" to announce next patient</div></div>';
+        }
+
+        renderQueueTable();
+    }
+
+    function renderQueueTable() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        const filtered = tokensList.filter(t =>
+            t.tokenCode.toLowerCase().includes(q) ||
+            t.patientName.toLowerCase().includes(q) ||
+            (t.phone && t.phone.includes(q))
+        );
+
+        document.getElementById('queueBody').innerHTML = filtered.map(t => {
+            const msg = encodeURIComponent('Hello ' + t.patientName + ', your OPD Token ' + t.tokenCode + ' at ' + hospitalSettings.hospitalName + ' (' + t.doctorName + ', ' + t.roomNumber + ') is active.');
+            let actions = '';
+            if (t.status === 'WAITING') {
+                actions += '<button class="act-btn btn-call" onclick="callToken(' + t.id + ', \'' + t.tokenCode + '\', \'' + t.patientName + '\', \'' + t.roomNumber + '\')">Call</button>';
+            }
+            if (t.status === 'IN_PROGRESS') {
+                actions += '<button class="act-btn btn-done" onclick="setStatus(' + t.id + ', \'COMPLETED\')">Done</button>';
+            }
+            if (t.phone) {
+                actions += '<a class="act-btn btn-wa" target="_blank" href="https://wa.me' + t.phone + '?text=' + msg + '">WhatsApp</a>';
+            }
+            if (t.email) {
+                actions += '<a class="act-btn btn-mail" href="mailto:' + t.email + '?subject=OPD Token ' + t.tokenCode + '&body=' + msg + '">Email</a>';
+            }
+            actions += '<button class="act-btn btn-del" onclick="deleteToken(' + t.id + ')">X</button>';
+
+            return '<tr>' +
+                '<td><strong>' + t.tokenCode + '</strong><br><small style="color:#64748b">' + t.issuedTime + '</small></td>' +
+                '<td><strong>' + t.patientName + '</strong> (' + t.age + 'y/' + t.gender + ')<br><small>' + (t.phone || '') + ' ' + (t.email || '') + '</small></td>' +
+                '<td>' + t.doctorName + '<br><small style="color:#0284c7">' + t.department + ' | ' + t.roomNumber + '</small></td>' +
+                '<td><span class="badge prio-' + t.priority + '">' + t.priority + '</span></td>' +
+                '<td><span class="badge status-' + t.status + '">' + t.status.replace('_', ' ') + '</span></td>' +
+                '<td class="reception-only">' + actions + '</td>' +
+            '</tr>';
+        }).join('');
+    }
+
+    async function callToken(id, code, name, room) {
+        await setStatus(id, 'IN_PROGRESS');
+        if ('speechSynthesis' in window) {
+            const utter = new SpeechSynthesisUtterance('Token ' + code.replace('-', ' ') + ', ' + name + ', please proceed to ' + room);
+            window.speechSynthesis.speak(utter);
+        }
+    }
+
+    async function setStatus(id, status) { await fetch('/api/tokens/' + id + '/status?status=' + status, { method: 'PUT' }); syncAllData(); }
+    async function deleteToken(id) { await fetch('/api/tokens/' + id, { method: 'DELETE' }); syncAllData(); }
+    async function clearCompleted() { await fetch('/api/tokens/clear-completed', { method: 'DELETE' }); syncAllData(); }
+
+    function renderNotificationsUI(notifs) {
+        document.getElementById('notifBody').innerHTML = notifs.map(n =>
+            '<tr><td>' + n.timestamp + '</td><td><span class="badge prio-NORMAL">' + n.channel + '</span></td><td><strong>' + n.recipient + '</strong></td><td>' + n.message + '</td></tr>'
+        ).join('');
+    }
+
+    function openSlip(t) {
+        document.getElementById('slipHospName').textContent = hospitalSettings.hospitalName;
+        document.getElementById('slipHospAddr').textContent = hospitalSettings.address;
+        document.getElementById('slipCode').textContent = t.tokenCode;
+        document.getElementById('slipDetails').innerHTML =
+            '<div><strong>Patient:</strong> ' + t.patientName + ' (' + t.age + 'y, ' + t.gender + ')</div>' +
+            '<div><strong>Doctor:</strong> ' + t.doctorName + ' (' + t.department + ')</div>' +
+            '<div><strong>Room:</strong> ' + t.roomNumber + '</div>' +
+            '<div><strong>Priority:</strong> ' + t.priority + '</div>' +
+            '<div><strong>Issued:</strong> ' + t.issuedTime + '</div>';
+        document.getElementById('slipModal').style.display = 'flex';
     }
 </script>
 </body>
