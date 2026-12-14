@@ -2,12 +2,15 @@ package com.hospital.opd;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -26,9 +29,10 @@ public class OpdApplication {
             "+91 80 4123 9876",
             7
     );
-    private final List<Doctor> doctors = Collections.synchronizedList(new ArrayList<>());
+
+    private final List<Doctor> doctors = new CopyOnWriteArrayList<>();
     private final List<Token> tokenQueue = Collections.synchronizedList(new ArrayList<>());
-    private final List<NotificationLog> notifications = Collections.synchronizedList(new ArrayList<>());
+    private final List<NotificationLog> notifications = new CopyOnWriteArrayList<>();
 
     private final Map<String, AtomicInteger> deptCounters = new ConcurrentHashMap<>();
     private final AtomicInteger idGenerator = new AtomicInteger(1);
@@ -47,74 +51,97 @@ public class OpdApplication {
     public static void main(String[] args) {
         SpringApplication.run(OpdApplication.class, args);
     }
+    // ==================== AUTHENTICATION ====================
 
     @PostMapping("/auth/signup")
-    public Map<String, Object> signup(@RequestBody UserAccount req) {
+    public ResponseEntity<Map<String, Object>> signup(@RequestBody UserAccount req) {
         Map<String, Object> res = new HashMap<>();
+        if (req.getEmail() == null || req.getEmail().trim().isEmpty() ||
+            req.getPassword() == null || req.getPassword().trim().isEmpty()) {
+            res.put("success", false);
+            res.put("message", "Email and password are required.");
+            return ResponseEntity.badRequest().body(res);
+        }
+
         String email = req.getEmail().toLowerCase().trim();
         if (users.containsKey(email)) {
             res.put("success", false);
             res.put("message", "Email already registered!");
-            return res;
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(res);
         }
+
         req.setEmail(email);
         req.setRole("STAFF");
         users.put(email, req);
+
         res.put("success", true);
         res.put("user", req);
-        return res;
+        return ResponseEntity.ok(res);
     }
 
     @PostMapping("/auth/login")
-    public Map<String, Object> login(@RequestBody Map<String, String> req) {
+    public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> req) {
         Map<String, Object> res = new HashMap<>();
         String email = req.getOrDefault("email", "").toLowerCase().trim();
         String password = req.getOrDefault("password", "");
+
         UserAccount user = users.get(email);
-        if (user != null && user.getPassword().equals(password)) {
+        if (user != null && Objects.equals(user.getPassword(), password)) {
             res.put("success", true);
             res.put("user", user);
+            return ResponseEntity.ok(res);
         } else {
             res.put("success", false);
             res.put("message", "Invalid email or password.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(res);
         }
-        return res;
     }
 
     @PostMapping("/auth/forgot-password")
-    public Map<String, Object> forgotPassword(@RequestBody Map<String, String> req) {
+    public ResponseEntity<Map<String, Object>> forgotPassword(@RequestBody Map<String, String> req) {
         Map<String, Object> res = new HashMap<>();
         String email = req.getOrDefault("email", "").toLowerCase().trim();
+
         if (!users.containsKey(email)) {
             res.put("success", false);
             res.put("message", "No account found with this email.");
-            return res;
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(res);
         }
+
         String otp = String.valueOf(100000 + new Random().nextInt(900000));
         otpStore.put(email, otp);
         logNotification("EMAIL / SMS", email, "Password Reset OTP: " + otp);
+
         res.put("success", true);
         res.put("otp", otp);
         res.put("message", "OTP sent to " + email);
-        return res;
+        return ResponseEntity.ok(res);
     }
 
     @PostMapping("/auth/reset-password")
-    public Map<String, Object> resetPassword(@RequestBody Map<String, String> req) {
+    public ResponseEntity<Map<String, Object>> resetPassword(@RequestBody Map<String, String> req) {
         Map<String, Object> res = new HashMap<>();
         String email = req.getOrDefault("email", "").toLowerCase().trim();
         String otp = req.getOrDefault("otp", "").trim();
         String newPassword = req.getOrDefault("newPassword", "");
+
+        if (newPassword.trim().isEmpty()) {
+            res.put("success", false);
+            res.put("message", "New password cannot be empty.");
+            return ResponseEntity.badRequest().body(res);
+        }
+
         if (otp.equals(otpStore.get(email)) && users.containsKey(email)) {
             users.get(email).setPassword(newPassword);
             otpStore.remove(email);
             res.put("success", true);
             res.put("message", "Password updated successfully!");
+            return ResponseEntity.ok(res);
         } else {
             res.put("success", false);
             res.put("message", "Invalid or expired OTP.");
+            return ResponseEntity.badRequest().body(res);
         }
-        return res;
     }
     // ==================== SETTINGS & DOCTORS ====================
 
@@ -124,12 +151,12 @@ public class OpdApplication {
     }
 
     @PutMapping("/settings")
-    public HospitalSettings updateSettings(@RequestBody HospitalSettings updated) {
-        settings.setHospitalName(updated.getHospitalName());
-        settings.setTagline(updated.getTagline());
-        settings.setAddress(updated.getAddress());
-        settings.setHelpline(updated.getHelpline());
-        settings.setAvgConsultMins(updated.getAvgConsultMins());
+    public synchronized HospitalSettings updateSettings(@RequestBody HospitalSettings updated) {
+        if (updated.getHospitalName() != null) settings.setHospitalName(updated.getHospitalName());
+        if (updated.getTagline() != null) settings.setTagline(updated.getTagline());
+        if (updated.getAddress() != null) settings.setAddress(updated.getAddress());
+        if (updated.getHelpline() != null) settings.setHelpline(updated.getHelpline());
+        if (updated.getAvgConsultMins() > 0) settings.setAvgConsultMins(updated.getAvgConsultMins());
         return settings;
     }
 
@@ -147,19 +174,20 @@ public class OpdApplication {
     }
 
     @PutMapping("/doctors/{id}/toggle")
-    public Doctor toggleDoctor(@PathVariable int id) {
+    public ResponseEntity<Doctor> toggleDoctor(@PathVariable int id) {
         for (Doctor d : doctors) {
             if (d.getId() == id) {
                 d.setAvailable(!d.isAvailable());
-                return d;
+                return ResponseEntity.ok(d);
             }
         }
-        return null;
+        return ResponseEntity.notFound().build();
     }
 
     @DeleteMapping("/doctors/{id}")
-    public void deleteDoctor(@PathVariable int id) {
-        doctors.removeIf(d -> d.getId() == id);
+    public ResponseEntity<Void> deleteDoctor(@PathVariable int id) {
+        boolean removed = doctors.removeIf(d -> d.getId() == id);
+        return removed ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
     // ==================== TOKEN QUEUE & NOTIFICATIONS ====================
@@ -177,20 +205,28 @@ public class OpdApplication {
 
     @PostMapping("/tokens")
     public Token addToken(@RequestBody Token req) {
-        String dept = req.getDepartment() != null ? req.getDepartment() : "General";
-        String prefix = dept.length() >= 3 ? dept.substring(0, 3).toUpperCase() : "OPD";
+        String dept = (req.getDepartment() != null && !req.getDepartment().trim().isEmpty())
+                ? req.getDepartment().trim()
+                : "General";
+        String cleanDept = dept.replaceAll("[^A-Za-z]", "");
+        String prefix = cleanDept.length() >= 3 ? cleanDept.substring(0, 3).toUpperCase() : "OPD";
 
         deptCounters.putIfAbsent(prefix, new AtomicInteger(100));
         int seq = deptCounters.get(prefix).incrementAndGet();
+
         req.setId(idGenerator.getAndIncrement());
         req.setTokenCode(prefix + "-" + seq);
         req.setStatus("WAITING");
         req.setIssuedTime(LocalTime.now().format(DateTimeFormatter.ofPattern("hh:mm a")));
 
-        tokenQueue.add(req);
+        synchronized (tokenQueue) {
+            tokenQueue.add(req);
+        }
 
-        String recipient = (req.getPhone() != null && !req.getPhone().isEmpty()) ? req.getPhone() : req.getEmail();
-        if (recipient != null && !recipient.isEmpty()) {
+        String recipient = (req.getPhone() != null && !req.getPhone().trim().isEmpty())
+                ? req.getPhone().trim()
+                : req.getEmail();
+        if (recipient != null && !recipient.trim().isEmpty()) {
             logNotification("SMS & EMAIL", recipient,
                     "Token " + req.getTokenCode() + " confirmed for " + req.getPatientName() +
                     " with " + req.getDoctorName() + " (" + req.getRoomNumber() + ").");
@@ -199,38 +235,48 @@ public class OpdApplication {
     }
 
     @PutMapping("/tokens/{id}/status")
-    public Token updateStatus(@PathVariable int id, @RequestParam String status) {
+    public ResponseEntity<Token> updateStatus(@PathVariable int id, @RequestParam String status) {
         synchronized (tokenQueue) {
             Token target = tokenQueue.stream().filter(t -> t.getId() == id).findFirst().orElse(null);
-            if (target != null) {
-                if ("IN_PROGRESS".equals(status)) {
-                    for (Token t : tokenQueue) {
-                        if ("IN_PROGRESS".equals(t.getStatus()) && Objects.equals(t.getDoctorName(), target.getDoctorName())) {
-                            t.setStatus("COMPLETED");
-                        }
-                    }
-                    String recipient = (target.getPhone() != null && !target.getPhone().isEmpty()) ? target.getPhone() : target.getEmail();
-                    if (recipient != null && !recipient.isEmpty()) {
-                        logNotification("CALL ALERT", recipient,
-                                "NOW SERVING: Token " + target.getTokenCode() + " (" + target.getPatientName() +
-                                "), please proceed to " + target.getRoomNumber() + ".");
+            if (target == null) {
+                return ResponseEntity.notFound().build();
+            }
+
+            if ("IN_PROGRESS".equalsIgnoreCase(status)) {
+                for (Token t : tokenQueue) {
+                    if ("IN_PROGRESS".equalsIgnoreCase(t.getStatus()) &&
+                        Objects.equals(t.getDoctorName(), target.getDoctorName())) {
+                        t.setStatus("COMPLETED");
                     }
                 }
-                target.setStatus(status);
-                return target;
+                String recipient = (target.getPhone() != null && !target.getPhone().trim().isEmpty())
+                        ? target.getPhone().trim()
+                        : target.getEmail();
+                if (recipient != null && !recipient.trim().isEmpty()) {
+                    logNotification("CALL ALERT", recipient,
+                            "NOW SERVING: Token " + target.getTokenCode() + " (" + target.getPatientName() +
+                            "), please proceed to " + target.getRoomNumber() + ".");
+                }
             }
+            target.setStatus(status.toUpperCase());
+            return ResponseEntity.ok(target);
         }
-        return null;
     }
 
     @DeleteMapping("/tokens/{id}")
-    public void removeToken(@PathVariable int id) {
-        tokenQueue.removeIf(t -> t.getId() == id);
+    public ResponseEntity<Void> removeToken(@PathVariable int id) {
+        synchronized (tokenQueue) {
+            boolean removed = tokenQueue.removeIf(t -> t.getId() == id);
+            return removed ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        }
     }
 
     @DeleteMapping("/tokens/clear-completed")
-    public void clearCompleted() {
-        tokenQueue.removeIf(t -> "COMPLETED".equals(t.getStatus()));
+    public ResponseEntity<Void> clearCompleted() {
+        synchronized (tokenQueue) {
+            tokenQueue.removeIf(t -> "COMPLETED".equalsIgnoreCase(t.getStatus()));
+        }
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/notifications")
@@ -241,7 +287,9 @@ public class OpdApplication {
     private void logNotification(String channel, String recipient, String message) {
         String time = LocalTime.now().format(DateTimeFormatter.ofPattern("hh:mm:ss a"));
         notifications.add(0, new NotificationLog(channel, recipient, message, time));
-        if (notifications.size() > 50) notifications.remove(notifications.size() - 1);
+        if (notifications.size() > 50) {
+            notifications.remove(notifications.size() - 1);
+        }
     }
 
     private int getPriorityWeight(String priority) {
@@ -260,7 +308,11 @@ public class OpdApplication {
 
         public UserAccount() {}
         public UserAccount(String fullName, String email, String phone, String password, String role) {
-            this.fullName = fullName; this.email = email; this.phone = phone; this.password = password; this.role = role;
+            this.fullName = fullName;
+            this.email = email;
+            this.phone = phone;
+            this.password = password;
+            this.role = role;
         }
         public String getFullName() { return fullName; }
         public void setFullName(String fullName) { this.fullName = fullName; }
@@ -283,8 +335,11 @@ public class OpdApplication {
 
         public HospitalSettings() {}
         public HospitalSettings(String hospitalName, String tagline, String address, String helpline, int avgConsultMins) {
-            this.hospitalName = hospitalName; this.tagline = tagline; this.address = address;
-            this.helpline = helpline; this.avgConsultMins = avgConsultMins;
+            this.hospitalName = hospitalName;
+            this.tagline = tagline;
+            this.address = address;
+            this.helpline = helpline;
+            this.avgConsultMins = avgConsultMins;
         }
         public String getHospitalName() { return hospitalName; }
         public void setHospitalName(String hospitalName) { this.hospitalName = hospitalName; }
@@ -307,7 +362,11 @@ public class OpdApplication {
 
         public Doctor() {}
         public Doctor(int id, String name, String department, String roomNumber, boolean available) {
-            this.id = id; this.name = name; this.department = department; this.roomNumber = roomNumber; this.available = available;
+            this.id = id;
+            this.name = name;
+            this.department = department;
+            this.roomNumber = roomNumber;
+            this.available = available;
         }
         public int getId() { return id; }
         public void setId(int id) { this.id = id; }
@@ -371,7 +430,10 @@ public class OpdApplication {
         private String timestamp;
 
         public NotificationLog(String channel, String recipient, String message, String timestamp) {
-            this.channel = channel; this.recipient = recipient; this.message = message; this.timestamp = timestamp;
+            this.channel = channel;
+            this.recipient = recipient;
+            this.message = message;
+            this.timestamp = timestamp;
         }
         public String getChannel() { return channel; }
         public String getRecipient() { return recipient; }
