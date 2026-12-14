@@ -1,585 +1,146 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Multi-Hospital OPD Token System</title>
-  <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-    body { margin: 0; background: #f0f4f8; color: #1e293b; }
-    header { background: #0f4c81; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-    header h1 { margin: 0; font-size: 1.25rem; }
-    .container { max-width: 1050px; margin: 24px auto; padding: 0 16px; }
-    .card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-    h2, h3 { margin-top: 0; color: #0f4c81; }
-    input, select { width: 100%; padding: 10px 12px; margin: 6px 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
-    button { background: #0f4c81; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.88rem; margin: 2px; }
-    button:hover { background: #09355c; }
-    button.secondary { background: #475569; }
-    button.danger { background: #dc2626; }
-    button.success { background: #16a34a; }
-    button.warning { background: #d97706; }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    .tab-btn { background: #e2e8f0; color: #1e293b; }
-    .tab-btn.active { background: #0f4c81; color: #fff; }
-    .hidden { display: none !important; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
-    th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
-    th { background: #f8fafc; color: #334155; }
-    .badge { padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; display: inline-block; }
-    .badge-green { background: #dcfce7; color: #166534; }
-    .badge-red { background: #fee2e2; color: #991b1b; }
-    .badge-blue { background: #dbeafe; color: #1e40af; }
-    .badge-amber { background: #fef3c7; color: #92400e; }
-    .alert { padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 0.9rem; background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital OPD Token System</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f7f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: auto; }
+        h1 { text-align: center; color: #0f4c81; }
+        .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .now-serving { background: #0f4c81; color: #fff; text-align: center; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .now-serving h2 { margin: 0; font-size: 18px; font-weight: normal; }
+        .now-serving .big-token { font-size: 42px; font-weight: bold; margin: 8px 0; }
+        form { display: flex; gap: 10px; flex-wrap: wrap; }
+        input, select, button { padding: 12px; font-size: 16px; border-radius: 6px; border: 1px solid #ccc; }
+        input, select { flex: 1; min-width: 200px; }
+        button { background: #0f4c81; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #09355c; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f0f4f8; }
+        .badge { padding: 5px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+        .WAITING { background: #fff3cd; color: #856404; }
+        .IN_PROGRESS { background: #d4edda; color: #155724; }
+        .COMPLETED { background: #e2e3e5; color: #383d41; }
+        .action-btn { padding: 6px 10px; font-size: 13px; margin-right: 5px; }
+        .btn-call { background: #28a745; }
+        .btn-done { background: #6c757d; }
+        .btn-del { background: #dc3545; }
+    </style>
 </head>
 <body>
-
-<header>
-  <h1>🏥 Multi-Hospital OPD Token Portal</h1>
-  <div id="userBar" class="hidden">
-    <span id="welcomeText" style="margin-right:12px; font-weight:600;"></span>
-    <button class="danger" onclick="logout()">Logout</button>
-  </div>
-</header>
-
 <div class="container">
-  <!-- AUTH SECTION -->
-  <div id="authSection">
-    <div class="tabs">
-      <button class="tab-btn active" onclick="showAuthTab('loginBox', this)">Login</button>
-      <button class="tab-btn" onclick="showAuthTab('signupBox', this)">Patient Sign Up</button>
-      <button class="tab-btn" onclick="showAuthTab('forgotBox', this)">Forgot Password</button>
+    <h1>Hospital OPD Token System</h1>
+
+    <!-- Now Serving Display -->
+    <div class="now-serving">
+        <h2>NOW SERVING</h2>
+        <div class="big-token" id="servingDisplay">None</div>
     </div>
 
-    <div id="loginBox" class="card">
-      <h2>Login to Portal</h2>
-      <div class="alert">
-        <strong>Default Logins:</strong><br/>
-        • Super Admin: <code>rakshita@opd.com</code> / <code>Admin@1234</code><br/>
-        • Hospital Admin: <code>admin@cityhospital.com</code> / <code>Hospital@123</code>
-      </div>
-      <label>Email</label>
-      <input type="email" id="loginEmail" placeholder="Enter email" />
-      <label>Password</label>
-      <input type="password" id="loginPassword" placeholder="Enter password" />
-      <button onclick="login()">Login</button>
-    </div>
-
-    <div id="signupBox" class="card hidden">
-      <h2>Patient Registration</h2>
-      <label>Full Name</label>
-      <input type="text" id="regName" placeholder="Your full name" />
-      <label>Email</label>
-      <input type="email" id="regEmail" placeholder="you@example.com" />
-      <label>10-Digit Mobile Number</label>
-      <input type="text" id="regPhone" placeholder="9876543210" />
-      <label>Password (8+ chars, Uppercase, Lowercase & Number)</label>
-      <input type="password" id="regPassword" placeholder="Create strong password" />
-      <label>Notification Preference</label>
-      <select id="regPref">
-        <option value="EMAIL">Email</option>
-        <option value="SMS">SMS</option>
-        <option value="BOTH">Both Email & SMS</option>
-      </select>
-      <button onclick="signupPatient()">Create Account</button>
-    </div>
-
-    <div id="forgotBox" class="card hidden">
-      <h2>Reset Password</h2>
-      <label>Registered Email</label>
-      <input type="email" id="fpEmail" placeholder="Enter your email" />
-      <button class="secondary" onclick="sendOtp()">Send Verification Code</button>
-      <div id="otpResult" class="alert hidden" style="margin-top:10px;"></div>
-      <hr style="margin:16px 0; border:0; border-top:1px solid #e2e8f0;" />
-      <label>6-Digit Verification Code</label>
-      <input type="text" id="fpCode" placeholder="123456" />
-      <label>New Password</label>
-      <input type="password" id="fpNewPass" placeholder="New strong password" />
-      <button onclick="resetPassword()">Reset Password</button>
-    </div>
-  </div>
-  <!-- SUPER ADMIN DASHBOARD -->
-  <div id="superAdminSection" class="hidden">
+    <!-- Add Token Form -->
     <div class="card">
-      <h2>👑 Super Admin — Register New Hospital & Admin</h2>
-      <div class="grid">
-        <div>
-          <label>Hospital Name</label>
-          <input type="text" id="saHospName" placeholder="e.g. Apollo Clinic" />
-          <label>Hospital Address</label>
-          <input type="text" id="saHospAddr" placeholder="e.g. MG Road, Bengaluru" />
-          <label>Hospital Contact Phone</label>
-          <input type="text" id="saHospPhone" placeholder="080-12345678" />
-        </div>
-        <div>
-          <label>Hospital Admin Name</label>
-          <input type="text" id="saAdminName" placeholder="Admin Full Name" />
-          <label>Hospital Admin Email</label>
-          <input type="email" id="saAdminEmail" placeholder="admin@hospital.com" />
-          <label>Hospital Admin Password</label>
-          <input type="password" id="saAdminPass" placeholder="Hospital@123" />
-        </div>
-      </div>
-      <button onclick="createHospital()">+ Create Hospital & Admin</button>
+        <h3>Add New Patient to Queue</h3>
+        <form id="tokenForm">
+            <input type="text" id="patientName" placeholder="Enter Patient Name" required>
+            <select id="department" required>
+                <option value="General Medicine">General Medicine</option>
+                <option value="Cardiology">Cardiology</option>
+                <option value="Orthopedics">Orthopedics</option>
+                <option value="Pediatrics">Pediatrics</option>
+                <option value="Dental">Dental</option>
+            </select>
+            <button type="submit">+ Add Token</button>
+        </form>
     </div>
 
+    <!-- Live Queue Table -->
     <div class="card">
-      <h3>Registered Hospitals</h3>
-      <div style="overflow-x:auto;">
+        <h3>Live OPD Queue</h3>
         <table>
-          <thead><tr><th>ID</th><th>Hospital Name</th><th>Address</th><th>Phone</th></tr></thead>
-          <tbody id="saHospitalList"></tbody>
+            <thead>
+                <tr>
+                    <th>Token #</th>
+                    <th>Patient Name</th>
+                    <th>Department</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="queueBody"></tbody>
         </table>
-      </div>
     </div>
-  </div>
-
-  <!-- HOSPITAL ADMIN DASHBOARD -->
-  <div id="hospitalAdminSection" class="hidden">
-    <div class="tabs">
-      <button class="tab-btn active" onclick="showHospTab('hospTokensTab', this)">📋 Live Token Queue</button>
-      <button class="tab-btn" onclick="showHospTab('hospDoctorsTab', this)">🩺 Manage Doctors</button>
-      <button class="tab-btn" onclick="showHospTab('hospSettingsTab', this)">⚙️ Hospital Settings</button>
-    </div>
-
-    <!-- TAB 1: LIVE TOKEN QUEUE -->
-    <div id="hospTokensTab" class="card">
-      <h2>Live OPD Token Queue</h2>
-      <button class="secondary" onclick="loadHospitalTokens()">🔄 Refresh Queue</button>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead><tr><th>Token</th><th>Patient</th><th>Doctor</th><th>Date & Time</th><th>Status</th><th>Queue Actions</th></tr></thead>
-          <tbody id="hospTokenTable"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- TAB 2: MANAGE DOCTORS -->
-    <div id="hospDoctorsTab" class="card hidden">
-      <h2>Add New Doctor</h2>
-      <div class="grid">
-        <div>
-          <label>Doctor Name</label>
-          <input type="text" id="docName" placeholder="Dr. Ananya Sharma" />
-          <label>Specialization</label>
-          <input type="text" id="docSpec" placeholder="Dermatology" />
-        </div>
-        <div>
-          <label>OPD Timings</label>
-          <input type="text" id="docTimings" placeholder="10:00 AM - 02:00 PM" />
-          <label>Consultation Fee</label>
-          <input type="text" id="docFee" placeholder="Rs. 400" />
-        </div>
-      </div>
-      <button onclick="addDoctor()">+ Add Doctor</button>
-
-      <h3 style="margin-top:24px;">Hospital Doctors List</h3>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead><tr><th>Name</th><th>Specialization</th><th>Timings</th><th>Fee</th><th>Availability</th><th>Actions</th></tr></thead>
-          <tbody id="hospDoctorTable"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- TAB 3: HOSPITAL SETTINGS -->
-    <div id="hospSettingsTab" class="card hidden">
-      <h2>⚙️ Hospital Settings</h2>
-      <p style="color:#64748b; font-size:0.9rem;">Update your hospital's public name, address, and contact number.</p>
-      <label>Hospital Name</label>
-      <input type="text" id="setHospName" placeholder="Hospital Name" />
-      <label>Hospital Address</label>
-      <input type="text" id="setHospAddress" placeholder="Hospital Address" />
-      <label>Contact Phone</label>
-      <input type="text" id="setHospPhone" placeholder="Contact Phone" />
-      <button class="success" onclick="saveHospitalSettings()">💾 Save Hospital Settings</button>
-    </div>
-  </div>
-  <!-- PATIENT DASHBOARD -->
-  <div id="patientSection" class="hidden">
-    <div class="card">
-      <h2>🎟️ Book OPD Appointment Token</h2>
-      <div class="grid">
-        <div>
-          <label>Select Hospital</label>
-          <select id="patHospitalSelect" onchange="filterDoctorsByHospital()"></select>
-          <label>Select Doctor</label>
-          <select id="patDoctorSelect"></select>
-        </div>
-        <div>
-          <label>Appointment Date</label>
-          <input type="date" id="patDate" />
-          <label>Preferred Time Slot</label>
-          <select id="patTime">
-            <option>09:30 AM</option>
-            <option>10:30 AM</option>
-            <option>11:30 AM</option>
-            <option>12:30 PM</option>
-            <option>02:30 PM</option>
-            <option>03:30 PM</option>
-          </select>
-        </div>
-      </div>
-      <label>Notification Preference</label>
-      <select id="patNotifyPref">
-        <option value="EMAIL">Email</option>
-        <option value="SMS">SMS</option>
-        <option value="BOTH">Both Email & SMS</option>
-      </select>
-      <button onclick="bookToken()">Confirm & Generate Token</button>
-    </div>
-
-    <div class="card">
-      <h3>My Live Queue & Appointment Tokens</h3>
-      <button class="secondary" onclick="loadPatientTokens()">🔄 Refresh Live Queue</button>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead><tr><th>Token Code</th><th>Hospital & Doctor</th><th>Date & Time</th><th>Live Queue</th><th>Status</th></tr></thead>
-          <tbody id="patTokenTable"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
 </div>
 
 <script>
-  let currentUser = JSON.parse(localStorage.getItem('opdUser') || 'null');
-  let allDoctors = [];
+    const API_URL = '/api/tokens';
 
-  window.onload = async () => {
-    const today = new Date().toISOString().split('T')[0];
-    document.getElementById('patDate').value = today;
+    // Load queue on page load
+    document.addEventListener('DOMContentLoaded', loadQueue);
 
-    if (currentUser && currentUser.id) {
-      const check = await fetch(`/api/auth/me/${currentUser.id}`);
-      if (!check.ok) {
-        localStorage.removeItem('opdUser');
-        currentUser = null;
-        return;
-      }
-      currentUser = await check.json();
-      localStorage.setItem('opdUser', JSON.stringify(currentUser));
-      initDashboard();
+    // Handle Add Token submission
+    document.getElementById('tokenForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const patientName = document.getElementById('patientName').value.trim();
+        const department = document.getElementById('department').value;
+
+        const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ patientName, department })
+        });
+
+        if (res.ok) {
+            document.getElementById('tokenForm').reset();
+            loadQueue();
+        } else {
+            alert('Error adding token');
+        }
+    });
+
+    // Fetch and render all tokens
+    async function loadQueue() {
+        const res = await fetch(API_URL);
+        const tokens = await res.json();
+        const tbody = document.getElementById('queueBody');
+        tbody.innerHTML = '';
+
+        let currentServing = 'None';
+
+        tokens.forEach(token => {
+            if (token.status === 'IN_PROGRESS') {
+                currentServing = `#${token.tokenNumber} - ${token.patientName} (${token.department})`;
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>#${token.tokenNumber}</strong></td>
+                <td>${token.patientName}</td>
+                <td>${token.department}</td>
+                <td><span class="badge ${token.status}">${token.status}</span></td>
+                <td>
+                    ${token.status === 'WAITING' ? `<button class="action-btn btn-call" onclick="updateStatus(${token.tokenNumber}, 'IN_PROGRESS')">Call</button>` : ''}
+                    ${token.status === 'IN_PROGRESS' ? `<button class="action-btn btn-done" onclick="updateStatus(${token.tokenNumber}, 'COMPLETED')">Complete</button>` : ''}
+                    <button class="action-btn btn-del" onclick="deleteToken(${token.tokenNumber})">Remove</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('servingDisplay').textContent = currentServing;
     }
-  };
 
-  function handleUnauthorized(res, data) {
-    if (res.status === 401) {
-      alert(data.error || 'Session expired. Please log in again.');
-      logout();
-      return true;
+    async function updateStatus(tokenNumber, status) {
+        await fetch(`${API_URL}/${tokenNumber}/status?status=${status}`, { method: 'PUT' });
+        loadQueue();
     }
-    return false;
-  }
 
-  function showAuthTab(id, btn) {
-    ['loginBox', 'signupBox', 'forgotBox'].forEach(t => document.getElementById(t).classList.add('hidden'));
-    document.getElementById(id).classList.remove('hidden');
-    document.querySelectorAll('#authSection .tab-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-  }
-
-  function showHospTab(id, btn) {
-    ['hospTokensTab', 'hospDoctorsTab', 'hospSettingsTab'].forEach(t => document.getElementById(t).classList.add('hidden'));
-    document.getElementById(id).classList.remove('hidden');
-    document.querySelectorAll('#hospitalAdminSection .tab-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    if (id === 'hospSettingsTab') loadHospitalSettings();
-    if (id === 'hospDoctorsTab') loadHospitalDoctors();
-    if (id === 'hospTokensTab') loadHospitalTokens();
-  }
-
-  async function login() {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: document.getElementById('loginEmail').value,
-        password: document.getElementById('loginPassword').value
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) return alert(data.error || 'Login failed');
-    currentUser = data;
-    localStorage.setItem('opdUser', JSON.stringify(currentUser));
-    initDashboard();
-  }
-
-  async function signupPatient() {
-    const res = await fetch('/api/auth/signup-patient', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: document.getElementById('regName').value,
-        email: document.getElementById('regEmail').value,
-        phone: document.getElementById('regPhone').value,
-        password: document.getElementById('regPassword').value,
-        notifyPreference: document.getElementById('regPref').value
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) return alert(data.error || 'Signup failed');
-    currentUser = data;
-    localStorage.setItem('opdUser', JSON.stringify(currentUser));
-    initDashboard();
-  }
-
-  async function sendOtp() {
-    const res = await fetch('/api/auth/forgot-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: document.getElementById('fpEmail').value })
-    });
-    const data = await res.json();
-    if (!res.ok) return alert(data.error || 'Error');
-    const box = document.getElementById('otpResult');
-    box.classList.remove('hidden');
-    box.innerHTML = `${data.message} ${data.demoCode ? '<strong>(Code: ' + data.demoCode + ')</strong>' : ''}`;
-  }
-
-  async function resetPassword() {
-    const res = await fetch('/api/auth/reset-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: document.getElementById('fpEmail').value,
-        code: document.getElementById('fpCode').value,
-        newPassword: document.getElementById('fpNewPass').value
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) return alert(data.error || 'Failed');
-    alert(data.message);
-  }
-
-  function logout() {
-    localStorage.removeItem('opdUser');
-    currentUser = null;
-    location.reload();
-  }
-
-  function initDashboard() {
-    document.getElementById('authSection').classList.add('hidden');
-    document.getElementById('userBar').classList.remove('hidden');
-    document.getElementById('welcomeText').textContent = `${currentUser.name} (${currentUser.role})`;
-
-    if (currentUser.role === 'SUPER_ADMIN') {
-      document.getElementById('superAdminSection').classList.remove('hidden');
-      loadAllHospitals();
-    } else if (currentUser.role === 'HOSPITAL_ADMIN') {
-      document.getElementById('hospitalAdminSection').classList.remove('hidden');
-      loadHospitalTokens();
-      loadHospitalDoctors();
-      loadHospitalSettings();
-    } else {
-      document.getElementById('patientSection').classList.remove('hidden');
-      document.getElementById('patNotifyPref').value = currentUser.notifyPreference || 'EMAIL';
-      loadPatientBookingData();
-      loadPatientTokens();
+    async function deleteToken(tokenNumber) {
+        await fetch(`${API_URL}/${tokenNumber}`, { method: 'DELETE' });
+        loadQueue();
     }
-  }
-  // --- SUPER ADMIN ---
-  async function createHospital() {
-    const res = await fetch(`/api/superadmin/${currentUser.id}/hospitals`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        hospitalName: document.getElementById('saHospName').value,
-        address: document.getElementById('saHospAddr').value,
-        phone: document.getElementById('saHospPhone').value,
-        adminName: document.getElementById('saAdminName').value,
-        email: document.getElementById('saAdminEmail').value,
-        password: document.getElementById('saAdminPass').value
-      })
-    });
-    const data = await res.json();
-    if (handleUnauthorized(res, data)) return;
-    if (!res.ok) return alert(data.error || 'Error creating hospital');
-    alert('Hospital & Hospital Admin created successfully!');
-    ['saHospName','saHospAddr','saHospPhone','saAdminName','saAdminEmail','saAdminPass'].forEach(id => document.getElementById(id).value = '');
-    loadAllHospitals();
-  }
-
-  async function loadAllHospitals() {
-    const res = await fetch('/api/hospitals');
-    const list = await res.json();
-    document.getElementById('saHospitalList').innerHTML = list.map(h =>
-      `<tr><td>${h.id}</td><td><strong>${h.name}</strong></td><td>${h.address}</td><td>${h.contactPhone}</td></tr>`
-    ).join('');
-  }
-
-  // --- HOSPITAL ADMIN: SETTINGS ---
-  async function loadHospitalSettings() {
-    const res = await fetch(`/api/hospital/${currentUser.hospitalId}`);
-    if (!res.ok) return;
-    const h = await res.json();
-    document.getElementById('setHospName').value = h.name || '';
-    document.getElementById('setHospAddress').value = h.address || '';
-    document.getElementById('setHospPhone').value = h.contactPhone || '';
-  }
-
-  async function saveHospitalSettings() {
-    const res = await fetch(`/api/hospital/${currentUser.hospitalId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: document.getElementById('setHospName').value,
-        address: document.getElementById('setHospAddress').value,
-        contactPhone: document.getElementById('setHospPhone').value
-      })
-    });
-    const data = await res.json();
-    if (!res.ok) return alert(data.error || 'Failed to save settings.');
-    alert('Hospital settings updated!');
-  }
-
-  // --- HOSPITAL ADMIN: DOCTORS ---
-  async function loadHospitalDoctors() {
-    const res = await fetch('/api/doctors');
-    const docs = await res.json();
-    const mine = docs.filter(d => Number(d.hospitalId) === Number(currentUser.hospitalId));
-    document.getElementById('hospDoctorTable').innerHTML = mine.length ? mine.map(d => `
-      <tr>
-        <td><strong>${d.name}</strong></td>
-        <td>${d.specialization}</td>
-        <td>${d.timings}</td>
-        <td>${d.fee}</td>
-        <td><span class="badge ${d.available ? 'badge-green' : 'badge-red'}">${d.available ? 'Available' : 'Unavailable'}</span></td>
-        <td>
-          <button class="warning" onclick="toggleDoctor(${d.id}, ${!d.available})">Toggle</button>
-          <button class="danger" onclick="deleteDoctor(${d.id})">Delete</button>
-        </td>
-      </tr>
-    `).join('') : '<tr><td colspan="6">No doctors added yet.</td></tr>';
-  }
-
-  async function addDoctor() {
-    const res = await fetch(`/api/hospital/${currentUser.hospitalId}/doctors`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: document.getElementById('docName').value,
-        specialization: document.getElementById('docSpec').value,
-        timings: document.getElementById('docTimings').value || '09:00 AM - 05:00 PM',
-        fee: document.getElementById('docFee').value || 'Rs. 300'
-      })
-    });
-    const data = await res.json();
-    if (handleUnauthorized(res, data)) return;
-    if (!res.ok) return alert(data.error || 'Failed to add doctor.');
-    alert('Doctor added successfully!');
-    document.getElementById('docName').value = '';
-    document.getElementById('docSpec').value = '';
-    document.getElementById('docTimings').value = '';
-    document.getElementById('docFee').value = '';
-    loadHospitalDoctors();
-  }
-
-  async function toggleDoctor(id, available) {
-    await fetch(`/api/doctors/${id}/availability`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ available })
-    });
-    loadHospitalDoctors();
-  }
-
-  async function deleteDoctor(id) {
-    if (!confirm('Remove this doctor?')) return;
-    await fetch(`/api/doctors/${id}`, { method: 'DELETE' });
-    loadHospitalDoctors();
-  }
-
-  // --- HOSPITAL ADMIN: QUEUE ---
-  async function loadHospitalTokens() {
-    const res = await fetch(`/api/tokens/hospital/${currentUser.hospitalId}`);
-    const tokens = await res.json();
-    document.getElementById('hospTokenTable').innerHTML = tokens.length ? tokens.map(t => `
-      <tr>
-        <td><strong>${t.tokenCode}</strong></td>
-        <td>${t.patientName}<br/><small>${t.patientPhone}</small></td>
-        <td>${t.doctorName}</td>
-        <td>${t.appointmentDate}<br/><small>${t.appointmentTime}</small></td>
-        <td><span class="badge ${t.status === 'IN_PROGRESS' ? 'badge-amber' : (t.status === 'COMPLETED' ? 'badge-green' : 'badge-blue')}">${t.status}</span></td>
-        <td>
-          <button class="warning" onclick="updateTokenStatus(${t.id}, 'IN_PROGRESS')">Call Next</button>
-          <button class="success" onclick="updateTokenStatus(${t.id}, 'COMPLETED')">Complete</button>
-          <button class="danger" onclick="updateTokenStatus(${t.id}, 'CANCELLED')">Cancel</button>
-        </td>
-      </tr>
-    `).join('') : '<tr><td colspan="6">No tokens in queue yet.</td></tr>';
-  }
-
-  async function updateTokenStatus(id, status) {
-    await fetch(`/api/tokens/${id}/status`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status })
-    });
-    loadHospitalTokens();
-  }
-
-  // --- PATIENT BOOKING & LIVE QUEUE ---
-  async function loadPatientBookingData() {
-    const [hRes, dRes] = await Promise.all([fetch('/api/hospitals'), fetch('/api/doctors')]);
-    const hospitals = await hRes.json();
-    allDoctors = await dRes.json();
-    document.getElementById('patHospitalSelect').innerHTML = hospitals.map(h =>
-      `<option value="${h.id}">${h.name} (${h.address})</option>`
-    ).join('');
-    filterDoctorsByHospital();
-  }
-
-  function filterDoctorsByHospital() {
-    const hId = Number(document.getElementById('patHospitalSelect').value);
-    const docs = allDoctors.filter(d => Number(d.hospitalId) === hId && d.available);
-    document.getElementById('patDoctorSelect').innerHTML = docs.length
-      ? docs.map(d => `<option value="${d.id}">${d.name} - ${d.specialization} (${d.fee})</option>`).join('')
-      : '<option value="">No available doctors in this hospital</option>';
-  }
-
-  async function bookToken() {
-    const doctorId = document.getElementById('patDoctorSelect').value;
-    const dateVal = document.getElementById('patDate').value;
-    if (!doctorId) return alert('Please select an available doctor.');
-    if (!dateVal) return alert('Please select an appointment date.');
-
-    const res = await fetch('/api/tokens/book', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        patientId: currentUser.id,
-        doctorId: Number(doctorId),
-        appointmentDate: dateVal,
-        appointmentTime: document.getElementById('patTime').value,
-        notifyPreference: document.getElementById('patNotifyPref').value
-      })
-    });
-    const data = await res.json();
-    if (handleUnauthorized(res, data)) return;
-    if (!res.ok) return alert(data.error || 'Booking failed');
-    alert(`Token Generated! Code: ${data.tokenCode} | Patients Ahead: ${data.patientsAhead}`);
-    loadPatientTokens();
-  }
-
-  async function loadPatientTokens() {
-    const res = await fetch(`/api/tokens/patient/${currentUser.id}`);
-    const tokens = await res.json();
-    document.getElementById('patTokenTable').innerHTML = tokens.length ? tokens.map(t => `
-      <tr>
-        <td><strong>${t.tokenCode}</strong></td>
-        <td><strong>${t.hospitalName}</strong><br/><small>${t.doctorName} (${t.specialization})</small></td>
-        <td>${t.appointmentDate}<br/><small>${t.appointmentTime}</small></td>
-        <td>
-          ${t.status === 'WAITING' ? `<strong>${t.patientsAhead}</strong> ahead<br/><small>Now Serving: ${t.nowServing}</small>` : (t.status === 'IN_PROGRESS' ? '<strong>Your Turn Now!</strong>' : '-')}
-        </td>
-        <td><span class="badge ${t.status === 'IN_PROGRESS' ? 'badge-amber' : (t.status === 'COMPLETED' ? 'badge-green' : 'badge-blue')}">${t.status}</span></td>
-      </tr>
-    `).join('') : '<tr><td colspan="5">No tokens booked yet.</td></tr>';
-  }
 </script>
 </body>
 </html>
